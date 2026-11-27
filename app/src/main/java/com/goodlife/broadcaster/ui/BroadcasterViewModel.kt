@@ -23,6 +23,8 @@ class BroadcasterViewModel(application: Application) : AndroidViewModel(applicat
     private val profileRepo = StationProfileRepository(application)
     private var broadcastService: BroadcastService? = null
     private var isBound = false
+    private val pendingUris = mutableListOf<Uri>()
+    private var pendingFolder: Uri? = null
 
     private val _uiState = MutableStateFlow(
         BroadcasterUiState(
@@ -38,6 +40,18 @@ class BroadcasterViewModel(application: Application) : AndroidViewModel(applicat
             val service = localBinder.service
             broadcastService = service
             isBound = true
+
+            // Deliver any pending selections
+            if (pendingUris.isNotEmpty()) {
+                service.playlistManager.addUris(pendingUris)
+                pendingUris.clear()
+            }
+            pendingFolder?.let {
+                viewModelScope.launch {
+                    service.playlistManager.addFolderTree(it)
+                }
+                pendingFolder = null
+            }
 
             // Observe service state flows
             viewModelScope.launch {
@@ -133,7 +147,6 @@ class BroadcasterViewModel(application: Application) : AndroidViewModel(applicat
     }
 
     fun addAudioFiles(uris: List<Uri>) {
-        // Persist URI read permissions
         val context = getApplication<Application>()
         uris.forEach { uri ->
             try {
@@ -143,7 +156,12 @@ class BroadcasterViewModel(application: Application) : AndroidViewModel(applicat
                 )
             } catch (_: Exception) {}
         }
-        broadcastService?.playlistManager?.addUris(uris)
+        val service = broadcastService
+        if (service != null) {
+            service.playlistManager.addUris(uris)
+        } else {
+            pendingUris.addAll(uris)
+        }
     }
 
     fun addFolder(treeUri: Uri) {
@@ -155,8 +173,13 @@ class BroadcasterViewModel(application: Application) : AndroidViewModel(applicat
             )
         } catch (_: Exception) {}
 
-        viewModelScope.launch {
-            broadcastService?.playlistManager?.addFolderTree(treeUri)
+        val service = broadcastService
+        if (service != null) {
+            viewModelScope.launch {
+                service.playlistManager.addFolderTree(treeUri)
+            }
+        } else {
+            pendingFolder = treeUri
         }
     }
 

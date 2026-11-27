@@ -143,6 +143,12 @@ class BroadcastService : Service(), AudioManager.OnAudioFocusChangeListener {
             return
         }
 
+        if (playlistManager.playlist.value.isEmpty()) {
+            _statusMessage.value = "Playlist is empty. Please tap '+ Add Audio Files' before going live."
+            _connectionStatus.value = ConnectionStatus.ERROR
+            return
+        }
+
         requestAudioFocus()
         wakeLock?.acquire(12 * 60 * 60 * 1000L) // 12-hour safe auto-release timeout
         wifiLock?.acquire()

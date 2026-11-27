@@ -26,7 +26,7 @@ data class StationProfile(
             host = "stream.darajadigital.com",
             port = 8005,
             mount = "/live",
-            username = "source",
+            username = "admin",
             password = "",
             codec = AudioCodec.MP3,
             bitrateKbps = 320,

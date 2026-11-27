@@ -36,26 +36,25 @@ jobs:
       - name: Prepare APK for Release
         run: |
           mkdir -p release-artifacts
-          cp app/build/outputs/apk/debug/app-debug.apk release-artifacts/AirCast-Broadcaster-v1.0.0.apk
+          cp app/build/outputs/apk/debug/app-debug.apk release-artifacts/AirCast-Broadcaster-v1.0.1.apk
 
       - name: Upload APK Artifact
         uses: actions/upload-artifact@v4
         with:
           name: aircast-broadcaster-apk
-          path: release-artifacts/AirCast-Broadcaster-v1.0.0.apk
+          path: release-artifacts/AirCast-Broadcaster-v1.0.1.apk
 
       - name: Create or Update GitHub Release
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          gh release delete v1.0.0 --yes || true
-          gh release create v1.0.0 release-artifacts/AirCast-Broadcaster-v1.0.0.apk \
-            --title "AirCast Broadcaster v1.0.0 (APK)" \
-            --notes "### AirCast Mobile Broadcaster v1.0.0 🚀
+          gh release delete v1.0.1 --yes || true
+          gh release create v1.0.1 release-artifacts/AirCast-Broadcaster-v1.0.1.apk \
+            --title "AirCast Broadcaster v1.0.1 (APK)" \
+            --notes "### AirCast Mobile Broadcaster v1.0.1 🚀
 
-          **Direct Download Link:** [AirCast-Broadcaster-v1.0.0.apk](https://github.com/${{ github.repository }}/releases/download/v1.0.0/AirCast-Broadcaster-v1.0.0.apk)
+          **Direct Download Link:** [AirCast-Broadcaster-v1.0.1.apk](https://github.com/${{ github.repository }}/releases/download/v1.0.1/AirCast-Broadcaster-v1.0.1.apk)
 
-          - 📻 **Live Ingest:** Preset for GOODLIFE Radio 254 (\`stream.darajadigital.com:8005/live\`) + custom Icecast 2 and Shoutcast servers.
-          - 📱 **Lockscreen Background Survival:** Continuous playback with phone locked.
-          - 🎛️ **Playlist Engine:** Pick single songs or whole folders.
-          - 🚫 **100% Free & Open Source:** Zero ads, zero paywalls."
+          - ⚡ **Pre-buffer Burst:** 3-second instant prebuffer burst to instantly prime Liquidsoap harbor buffer without disconnect.
+          - 👤 **Default Username:** Pre-filled with 'admin' for GoodLife Radio Master Live Takeover.
+          - 🛡️ **Empty Queue Guard:** Prevents server timeout by ensuring songs are loaded before going live."

@@ -45,6 +45,9 @@ class RadioSocketBroadcaster {
                 return@withContext handshakeResult
             }
 
+            // Remove timeout for continuous non-blocking streaming
+            s.soTimeout = 0
+
             socket = s
             outputStream = out
             inputStream = inp
@@ -75,6 +78,9 @@ class RadioSocketBroadcaster {
         val bytesPerSecond = (targetBitrate * 1000L) / 8L
         val nanosPerChunk = ((chunkSize.toDouble() / bytesPerSecond.toDouble()) * 1_000_000_000L).toLong()
 
+        // 3-second pre-buffer burst to instantly prime Liquidsoap's 2.0s harbor buffer
+        val prebufferBytes = bytesPerSecond * 3L
+        var totalBytesStreamedThisTrack = 0L
         var nextFrameNanos = System.nanoTime()
 
         try {
@@ -88,16 +94,22 @@ class RadioSocketBroadcaster {
 
                 out.write(buffer, 0, bytesRead)
                 out.flush()
+                totalBytesStreamedThisTrack += bytesRead
                 onProgress(bytesRead)
 
-                // Precise pacing calculation
-                nextFrameNanos += nanosPerChunk
-                val delayNanos = nextFrameNanos - System.nanoTime()
+                // Only pace after initial 3-second prebuffer is delivered to the server
+                if (totalBytesStreamedThisTrack > prebufferBytes) {
+                    nextFrameNanos += nanosPerChunk
+                    val delayNanos = nextFrameNanos - System.nanoTime()
 
-                if (delayNanos > 2_000_000L) { // If more than 2ms ahead of real-time clock
-                    Thread.sleep(delayNanos / 1_000_000L, (delayNanos % 1_000_000L).toInt())
-                } else if (delayNanos < -500_000_000L) {
-                    // Fell behind by more than 500ms; reset baseline clock to avoid burst flooding
+                    if (delayNanos > 2_000_000L) { // If more than 2ms ahead of real-time clock
+                        Thread.sleep(delayNanos / 1_000_000L, (delayNanos % 1_000_000L).toInt())
+                    } else if (delayNanos < -500_000_000L) {
+                        // Fell behind by more than 500ms; reset baseline clock to avoid burst flooding
+                        nextFrameNanos = System.nanoTime()
+                    }
+                } else {
+                    // Reset pacing baseline once prebuffer is filled
                     nextFrameNanos = System.nanoTime()
                 }
             }
