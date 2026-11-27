@@ -1,0 +1,349 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>AirCast Studio - Radio Broadcaster</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <div class="studio-container">
+    <!-- Top Bar -->
+    <header class="top-bar">
+      <div class="brand">
+        <div class="logo-icon">🎙️</div>
+        <div>
+          <div class="brand-title">AIRCAST STUDIO</div>
+          <div class="brand-sub">GoodLife Radio 254 Live Broadcaster</div>
+        </div>
+      </div>
+
+      <div class="server-pill" id="serverPill">
+        <span class="status-dot"></span>
+        <span class="server-text" id="serverDisplay">stream.darajadigital.com:8005/live</span>
+        <button class="icon-btn" id="btnSettings" title="Station Settings">⚙️</button>
+        <button class="test-btn" id="btnTestConn" title="Test Server Connection">⚡ Test</button>
+      </div>
+
+      <div class="header-actions">
+        <div class="live-indicator off-air" id="liveIndicator">
+          <span class="pulse-ring"></span>
+          <span class="live-label" id="liveLabel">OFF AIR</span>
+          <span class="uptime" id="uptimeDisplay">00:00:00</span>
+        </div>
+        <button class="btn-go-live" id="btnGoLive">
+          <span class="btn-live-icon">📡</span>
+          <span id="btnGoLiveText">GO LIVE</span>
+        </button>
+      </div>
+    </header>
+
+    <!-- App Body Grid -->
+    <main class="studio-grid">
+      <!-- Left Panel: Mode Selector -->
+      <section class="panel source-panel">
+        <div class="panel-header">
+          <h2>AUDIO SOURCE</h2>
+          <span class="badge">EASY CONNECT</span>
+        </div>
+
+        <p class="source-hint">Choose how you want to broadcast today:</p>
+
+        <div class="source-cards" id="sourceCards">
+          <!-- Card 1: Built-in Playlist -->
+          <div class="source-card active" data-mode="playlist">
+            <div class="card-icon">🎵</div>
+            <div class="card-info">
+              <div class="card-title">Built-in DJ Player</div>
+              <div class="card-desc">Drag & drop your MP3 songs right here</div>
+            </div>
+            <div class="card-badge built-in">Ready</div>
+          </div>
+
+          <!-- Card 2: VirtualDJ -->
+          <div class="source-card" data-mode="virtualdj" id="cardVirtualDJ">
+            <div class="card-icon">🎧</div>
+            <div class="card-info">
+              <div class="card-title">VirtualDJ</div>
+              <div class="card-desc">Stream your live DJ mix & decks</div>
+            </div>
+            <div class="card-badge" id="badgeVirtualDJ">Checking...</div>
+          </div>
+
+          <!-- Card 3: VLC Media Player -->
+          <div class="source-card" data-mode="vlc" id="cardVLC">
+            <div class="card-icon">🎬</div>
+            <div class="card-info">
+              <div class="card-title">VLC Media Player</div>
+              <div class="card-desc">Play songs or videos in VLC and stream live</div>
+            </div>
+            <div class="card-badge" id="badgeVLC">Checking...</div>
+          </div>
+
+          <!-- Card 4: Winamp -->
+          <div class="source-card" data-mode="winamp" id="cardWinamp">
+            <div class="card-icon">📻</div>
+            <div class="card-info">
+              <div class="card-title">Winamp / Classic</div>
+              <div class="card-desc">Stream playback from Winamp with EQ</div>
+            </div>
+            <div class="card-badge" id="badgeWinamp">Checking...</div>
+          </div>
+
+          <!-- Card 5: Spotify / Browser -->
+          <div class="source-card" data-mode="system">
+            <div class="card-icon">🌐</div>
+            <div class="card-info">
+              <div class="card-title">System Audio / Spotify</div>
+              <div class="card-desc">Capture whatever is playing on your PC</div>
+            </div>
+            <div class="card-badge system">System Loopback</div>
+          </div>
+        </div>
+
+        <!-- Detected Apps Helper Box -->
+        <div class="external-launcher-box" id="launcherBox" style="display: none;">
+          <div class="launcher-header">
+            <span id="launcherTitle">External App</span>
+            <button class="btn-launch" id="btnLaunchApp">🚀 Open App</button>
+          </div>
+          <div class="launcher-body" id="launcherDesc">
+            Click to launch and play your tracks. AirCast will capture and broadcast your sound automatically.
+          </div>
+          <a class="download-link" id="launcherDownload" href="#" target="_blank" style="display: none;">
+            📥 Download free official app
+          </a>
+        </div>
+      </section>
+
+      <!-- Right Panel: Player & Queue Deck -->
+      <section class="panel deck-panel">
+        <!-- Playlist Mode View -->
+        <div class="view-content" id="viewPlaylist">
+          <div class="panel-header">
+            <h2>PLAYLIST DECK</h2>
+            <div class="playlist-actions">
+              <button class="btn-secondary" id="btnAddFiles">➕ Add Songs</button>
+              <button class="btn-text" id="btnClearPlaylist">Clear</button>
+            </div>
+          </div>
+
+          <!-- Now Playing Banner -->
+          <div class="now-playing-deck">
+            <div class="vinyl-art" id="vinylArt">
+              <div class="vinyl-grooves"></div>
+              <div class="vinyl-label">AIR</div>
+            </div>
+            <div class="track-meta-box">
+              <div class="now-playing-label">NOW BROADCASTING</div>
+              <div class="track-title" id="nowTitle">No Track Selected</div>
+              <div class="track-artist" id="nowArtist">Add audio files to start streaming</div>
+              <div class="track-progress-bar">
+                <div class="progress-fill" id="progressFill" style="width: 0%;"></div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Deck Transport Controls -->
+          <div class="deck-controls">
+            <button class="transport-btn" id="btnSkipPrev" title="Previous Track">⏮</button>
+            <button class="transport-btn play-btn" id="btnPlayPause" title="Play / Pause">▶</button>
+            <button class="transport-btn" id="btnSkipNext" title="Skip to Next Track">⏭</button>
+            <div class="deck-divider"></div>
+            <button class="pill-toggle active" id="btnLoopToggle">🔁 Loop All</button>
+            <button class="pill-toggle" id="btnShuffleToggle">🔀 Shuffle</button>
+          </div>
+
+          <!-- Dropzone & Track List -->
+          <div class="playlist-dropzone" id="dropZone">
+            <div class="drop-icon">📂</div>
+            <div class="drop-text">Drag & drop your MP3 / WAV files here, or tap <strong>Add Songs</strong></div>
+          </div>
+
+          <div class="playlist-scroll" id="playlistScroll">
+            <table class="playlist-table">
+              <thead>
+                <tr>
+                  <th width="40">#</th>
+                  <th>Title</th>
+                  <th>Artist</th>
+                  <th width="70">Time</th>
+                  <th width="40"></th>
+                </tr>
+              </thead>
+              <tbody id="playlistBody">
+                <!-- Track rows generated by JS -->
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        <!-- External App Streaming View (VirtualDJ / VLC / Winamp / Loopback) -->
+        <div class="view-content" id="viewExternal" style="display: none;">
+          <div class="panel-header">
+            <h2 id="externalViewTitle">VIRTUAL DJ STREAMING</h2>
+            <span class="badge live-badge">WASAPI CAPTURE</span>
+          </div>
+
+          <div class="external-hero">
+            <div class="hero-icon" id="externalHeroIcon">🎧</div>
+            <h3 id="externalHeroTitle">Broadcasting from VirtualDJ</h3>
+            <p id="externalHeroDesc">
+              AirCast Studio is listening to your master sound card output. Whatever you mix, cue, or play in VirtualDJ will be streamed live to GoodLife Radio!
+            </p>
+
+            <div class="step-guide">
+              <div class="step-item">
+                <div class="step-num">1</div>
+                <div>Open your music app and start playing your favorite tracks or mix.</div>
+              </div>
+              <div class="step-item">
+                <div class="step-num">2</div>
+                <div>Check the VU Meter below to confirm audio level is dancing.</div>
+              </div>
+              <div class="step-item">
+                <div class="step-num">3</div>
+                <div>Hit <strong>GO LIVE</strong> at the top to take over the radio station!</div>
+              </div>
+            </div>
+
+            <div class="external-action-bar">
+              <button class="btn-primary" id="btnOpenExternalApp">🚀 Open This App</button>
+              <button class="btn-secondary" id="btnPreviewVlc">🎧 Preview Station in VLC</button>
+            </div>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <!-- Bottom Audio Mixer & VU Meter Bar -->
+    <footer class="mixer-bar">
+      <!-- Live Decibel VU Meter -->
+      <div class="vu-meter-box">
+        <div class="vu-channel">
+          <span class="channel-label">L</span>
+          <div class="meter-track">
+            <div class="meter-bar" id="meterLeft" style="width: 0%;"></div>
+          </div>
+        </div>
+        <div class="vu-channel">
+          <span class="channel-label">R</span>
+          <div class="meter-track">
+            <div class="meter-bar" id="meterRight" style="width: 0%;"></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Microphone Overlay Controller -->
+      <div class="mic-controller">
+        <button class="mic-btn" id="btnMicToggle">
+          <span class="mic-icon">🎙️</span>
+          <span id="micBtnText">MIC OFF</span>
+        </button>
+
+        <div class="mic-controls">
+          <div class="mic-slider-group">
+            <label for="micVolSlider">Mic Gain</label>
+            <input type="range" id="micVolSlider" min="0" max="2" step="0.05" value="1.0">
+          </div>
+          <div class="auto-duck-pill" title="Lowers background music volume by 15dB while speaking">
+            🦆 Auto-Duck ON
+          </div>
+        </div>
+
+        <select class="device-select" id="micDeviceSelect">
+          <option value="">Default Microphone</option>
+        </select>
+      </div>
+
+      <!-- Stream Metrics Telemetry -->
+      <div class="telemetry-box">
+        <div class="telemetry-item">
+          <span class="t-label">BITRATE</span>
+          <span class="t-val" id="telemetryBitrate">320 kbps</span>
+        </div>
+        <div class="telemetry-item">
+          <span class="t-label">STREAMED</span>
+          <span class="t-val" id="telemetryBytes">0.0 MB</span>
+        </div>
+        <div class="telemetry-item">
+          <span class="t-label">BUFFER</span>
+          <span class="t-val text-green">Primed (3s)</span>
+        </div>
+      </div>
+    </footer>
+  </div>
+
+  <!-- Settings Modal -->
+  <div class="modal-overlay" id="settingsModal" style="display: none;">
+    <div class="modal-card">
+      <div class="modal-header">
+        <h3>STATION INGEST SETTINGS</h3>
+        <button class="close-btn" id="btnCloseSettings">✕</button>
+      </div>
+
+      <div class="modal-body">
+        <div class="form-group">
+          <label>Station Preset</label>
+          <div class="preset-btn-bar">
+            <button class="preset-btn active" id="btnPresetGoodLife">GoodLife Radio 254</button>
+            <button class="preset-btn" id="btnPresetCustom">Custom Server</button>
+          </div>
+        </div>
+
+        <div class="form-row">
+          <div class="form-group flex-2">
+            <label>Server Host / IP</label>
+            <input type="text" id="cfgHost" value="stream.darajadigital.com">
+          </div>
+          <div class="form-group flex-1">
+            <label>Port</label>
+            <input type="number" id="cfgPort" value="8005">
+          </div>
+        </div>
+
+        <div class="form-row">
+          <div class="form-group flex-1">
+            <label>Mount Point</label>
+            <input type="text" id="cfgMount" value="/live">
+          </div>
+          <div class="form-group flex-1">
+            <label>Bitrate</label>
+            <select id="cfgBitrate">
+              <option value="128">128 kbps</option>
+              <option value="192">192 kbps</option>
+              <option value="256">256 kbps</option>
+              <option value="320" selected>320 kbps (Studio Quality)</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="form-row">
+          <div class="form-group flex-1">
+            <label>Username</label>
+            <input type="text" id="cfgUser" value="admin">
+          </div>
+          <div class="form-group flex-2">
+            <label>Stream Key / Password</label>
+            <input type="password" id="cfgPass" value="gl_live_73515da7a228535832b687b83534074c">
+          </div>
+        </div>
+
+        <div class="settings-hint">
+          ⚡ <strong>Tested & Verified:</strong> Connects to Liquidsoap Icecast harbor with instant 3-second burst prebuffer to prevent harbor drops.
+        </div>
+      </div>
+
+      <div class="modal-footer">
+        <button class="btn-secondary" id="btnModalTest">⚡ Test Connection</button>
+        <button class="btn-primary" id="btnSaveSettings">Save & Apply</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Hidden native file input for picking tracks -->
+  <input type="file" id="filePicker" multiple accept="audio/mp3,audio/wav,audio/aac,audio/flac,audio/ogg,audio/mpeg" style="display: none;">
+
+  <script src="app.js"></script>
+</body>
+</html>

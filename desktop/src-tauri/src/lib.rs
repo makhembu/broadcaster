@@ -1,0 +1,103 @@
+pub mod types;
+pub mod icecast;
+pub mod audio;
+pub mod detector;
+
+use tauri::State;
+use crate::audio::{list_audio_devices, parse_track, BroadcastController};
+use crate::detector::{detect_media_apps, launch_app, DetectedApp};
+use crate::icecast::connect_icecast;
+use crate::types::{AudioDevice, BroadcastState, StationConfig, TrackItem};
+
+pub struct AppState {
+    pub controller: BroadcastController,
+}
+
+#[tauri::command]
+fn get_audio_devices() -> (Vec<AudioDevice>, Vec<AudioDevice>) {
+    list_audio_devices()
+}
+
+#[tauri::command]
+fn get_detected_apps() -> Vec<DetectedApp> {
+    detect_media_apps()
+}
+
+#[tauri::command]
+fn launch_external_app(exe_path: String) -> Result<(), String> {
+    launch_app(&exe_path)
+}
+
+#[tauri::command]
+fn parse_audio_files(paths: Vec<String>) -> Vec<TrackItem> {
+    paths.into_iter().map(|p| parse_track(&p)).collect()
+}
+
+#[tauri::command]
+fn test_connection(config: StationConfig) -> Result<String, String> {
+    let _stream = connect_icecast(&config)?;
+    Ok(format!("Successfully connected to {} on mount point {}!", config.host, config.mount))
+}
+
+#[tauri::command]
+fn start_broadcast(
+    state: State<'_, AppState>,
+    config: StationConfig,
+    mode: String,
+    tracks: Vec<TrackItem>,
+    mic_device: Option<String>,
+) -> Result<(), String> {
+    state.controller.start_broadcast(config, mode, tracks, mic_device)
+}
+
+#[tauri::command]
+fn stop_broadcast(state: State<'_, AppState>) -> Result<(), String> {
+    state.controller.stop();
+    Ok(())
+}
+
+#[tauri::command]
+fn skip_track(state: State<'_, AppState>) -> Result<(), String> {
+    state.controller.skip();
+    Ok(())
+}
+
+#[tauri::command]
+fn set_mic_active(state: State<'_, AppState>, active: bool) -> Result<(), String> {
+    state.controller.set_mic(active);
+    Ok(())
+}
+
+#[tauri::command]
+fn set_mic_volume(state: State<'_, AppState>, volume: f32) -> Result<(), String> {
+    state.controller.set_mic_vol(volume);
+    Ok(())
+}
+
+#[tauri::command]
+fn get_broadcast_status(state: State<'_, AppState>) -> BroadcastState {
+    state.controller.get_status()
+}
+
+#[cfg_attr(mobile, tauri::mobile_entry_point)]
+pub fn run() {
+    tauri::Builder::default()
+        .manage(AppState {
+            controller: BroadcastController::new(),
+        })
+        .invoke_handler(tauri::generate_handler![
+            get_audio_devices,
+            get_detected_apps,
+            launch_external_app,
+            parse_audio_files,
+            test_connection,
+            start_broadcast,
+            stop_broadcast,
+            skip_track,
+            set_mic_active,
+            set_mic_volume,
+            get_broadcast_status,
+        ])
+        .run(tauri::generate_context!())
+        .expect("error while running aircast studio");
+}

@@ -1,67 +1,62 @@
-# AirCast Broadcaster (Open Source Mobile Radio Broadcaster)
+# AirCast Broadcaster Suite (Android & Windows)
 
-A 100% free, ad-free, open-source Android broadcasting application built with modern Kotlin & Jetpack Compose. Stream live audio, playlists, or individual music tracks directly from your phone to **any radio server in the world** (Icecast 2, Liquidsoap, AzuraCast, Shoutcast v1 & v2).
+A 100% free, ad-free, open-source radio broadcasting suite for **Android phones** and **Windows PCs**. Stream live music, playlists, microphones, and DJ software directly to **any radio station in the world** (Icecast 2, Liquidsoap, AzuraCast, Shoutcast v1 & v2).
 
-Designed specifically for presenters, DJs, community stations, and podcasters who want rock-solid mobile streaming without subscription locks or pro paywalls.
-
----
-
-## Features
-
-- 📻 **Universal Radio Compatibility:** Connects directly via TCP socket to Icecast 2 (`SOURCE` / `PUT`) and Shoutcast (`ICY`), supporting Liquidsoap, AzuraCast, Icecast-KH, Radio.co, and Live365.
-- ⚡ **Pre-configured Station Presets:** Pre-loaded with **GOODLIFE Radio 254** (`stream.darajadigital.com:8005/live`) for 1-tap connection.
-- 📱 **Lockscreen Playback Survival:** Runs as an Android Foreground Service (`FOREGROUND_SERVICE_TYPE_MEDIA_PLAYBACK`) with hardware `WakeLock` and `WifiLock`. Your stream continues playing smoothly with the screen off and phone in your pocket.
-- 🎛️ **Audio Storage & Playlist Engine:** Pick individual audio files (MP3, AAC, FLAC, WAV, OGG) or load entire folders/directories via Android's Storage Access Framework (SAF). Supports queue reordering, shuffle, repeat-all, and repeat-one.
-- ⏱️ **Real-Time Pacing Engine:** Microsecond clock drift correction ensures audio streams at native real-time bitrate without server buffer overflows or client underruns.
-- 📤 **1-Tap Profile Sharing:** Export station connection profiles as JSON to share credentials with team members or guest DJs instantly.
-- 🚫 **100% Free & Open Source:** Zero ads, zero subscriptions, zero tracking analytics, zero locked features.
+Designed specifically for presenters, DJs, community radio stations, and podcasters who want rock-solid streaming without subscription locks or pro paywalls.
 
 ---
 
-## Quick Start (How to Build & Run)
+## Releases & Downloads
 
-### Requirements
-- Android 8.0+ (API 26+)
-- Android Studio Hedgehog / Iguana / Jellyfish (or Java 17 + Android SDK)
+| Release | Platform | Format | Description |
+| :--- | :--- | :--- | :--- |
+| **AirCast Mobile** | Android 8.0+ | `.apk` (16 MB) | Mobile broadcaster with background lockscreen playback & 3s prebuffer burst. |
+| **AirCast Studio** | Windows 10/11 | `.exe` / `.zip` (9.4 MB) | Desktop broadcaster with VirtualDJ / VLC / Winamp detection, DJ deck & mic auto-ducking. |
 
-### Build Debug APK
-```bash
-# Clone the repository
-git clone https://github.com/makhembu/goodlife-broadcaster-android.git
-cd goodlife-broadcaster-android
-
-# Build Debug APK
-./gradlew assembleDebug
-```
-The output APK will be generated at:
-`app/build/outputs/apk/debug/app-debug.apk`
-
-### Install to Connected Device via ADB
-```bash
-adb install -r app/build/outputs/apk/debug/app-debug.apk
-```
+- 📱 [Download Android APK v1.0.1](https://github.com/makhembu/goodlife-broadcaster-android/releases/download/v1.0.1/AirCast-Broadcaster-v1.0.1.apk)
+- 💻 [Download Windows Studio EXE v1.0.0](https://github.com/makhembu/goodlife-broadcaster-android/releases/download/v1.0.1/AirCast-Studio-Windows-v1.0.0.exe)
+- 📦 [Download Windows Studio ZIP v1.0.0](https://github.com/makhembu/goodlife-broadcaster-android/releases/download/v1.0.1/AirCast-Studio-Windows-v1.0.0.zip)
 
 ---
 
-## Live DJ / Presenter Setup (GoodLife Radio 254)
+## 💻 Windows Studio Broadcaster Features
 
-1. Launch the app on your phone.
-2. The active station is already set to **GOODLIFE Radio 254**.
-3. Tap the **Pencil (Edit)** icon next to the station name.
-4. Paste your presenter stream key (`gl_live_...`) into the **Stream Key / Password** field.
-5. Tap **Save**.
-6. Tap **+ Add Audio Files** or **+ Add Folder** to load your songs.
-7. Tap **GO LIVE • START BROADCAST**.
-8. Lock your phone — your stream will continue playing uninterrupted!
+1. **Easy Connect Source Modes:**
+   - 🎵 **Built-in DJ Player:** Drag and drop your audio files (MP3, WAV, FLAC, AAC) directly into the app.
+   - 🎧 **VirtualDJ:** Stream your live mixing, cueing, and decks directly into the radio.
+   - 🎬 **VLC Media Player:** Play anything in VLC; AirCast streams the audio live.
+   - 📻 **Winamp / AIMP:** Stream classic music playlists with custom equalizer presets.
+   - 🌐 **System Loopback (Spotify / YouTube / Browser):** Capture and stream whatever is playing on your computer with WASAPI zero-cable technology.
+2. **App Auto-Detection:**
+   - Automatically detects if you already have VLC, VirtualDJ, Winamp, or Windows Media Player installed on your PC — no redownloading needed!
+   - 1-click **Launch App** button to open your favorite player instantly.
+3. **Microphone with Auto-Ducking:**
+   - Push-to-talk or lock-on live talk.
+   - Background music automatically ducks by 15 dB while speaking and smoothly restores when you release.
+4. **Pre-buffer Burst (3 Seconds):**
+   - Eliminates Liquidsoap harbor underruns and socket timeouts by priming server buffers on connect.
+5. **Real-Time VU Meter & Telemetry:**
+   - Stereo peak decibel meters, live stream uptime clock, and data transfer counter.
 
 ---
 
-## Architecture
+## 📱 Android Broadcaster Features
 
-- **UI:** Jetpack Compose + Material 3 Design Tokens (Dark brutalist palette matching GoodLife Radio).
-- **Architecture:** MVI/MVVM with reactive `StateFlow` and unidirectional data flow.
-- **Service:** Android `ForegroundService` with `MediaSessionCompat` for lockscreen media widget controls.
-- **Protocol Handlers:** Lightweight, pure Kotlin NIO TCP socket client with zero bloated C++ NDK dependencies.
+- 📻 **Universal Ingest:** Connects directly via TCP socket to Icecast 2 (`SOURCE`) and Shoutcast (`ICY`).
+- ⚡ **GoodLife Radio 254 Preset:** Pre-configured with server host, port, mount (`/live`), and admin takeover.
+- 📱 **Lockscreen Playback:** Android Foreground Service with hardware `WakeLock` & `WifiLock` keeps streaming when your phone is in your pocket.
+- 🎛️ **Playlist & Folders:** Pick individual files or import folders via Storage Access Framework.
+- 🛡️ **Empty Queue Guard:** Prevents idle harbor disconnects by ensuring songs are loaded before going live.
+
+---
+
+## Station Credentials Setup (GoodLife Radio 254)
+
+* **Host:** `stream.darajadigital.com`
+* **Port:** `8005`
+* **Mount:** `/live`
+* **Username:** `admin`
+* **Stream Key / Password:** `gl_live_73515da7a228535832b687b83534074c`
 
 ---
 

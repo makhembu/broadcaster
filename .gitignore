@@ -14,5 +14,9 @@
 .cxx
 local.properties
 app/build/
+desktop/src-tauri/target/
+release-artifacts/
 *.apk
 *.aab
+*.exe
+*.zip
