@@ -1,0 +1,6 @@
+<resources>
+    <string name="app_name">AirCast Broadcaster</string>
+    <string name="goodlife_station_name">GOODLIFE Radio 254</string>
+    <string name="channel_name">Radio Broadcast Service</string>
+    <string name="channel_description">Active live stream connection to radio station</string>
+</resources>
