@@ -13,9 +13,9 @@ Designed specifically for presenters, DJs, community radio stations, and podcast
 | **AirCast Mobile** | Android 8.0+ | `.apk` (16 MB) | Mobile broadcaster with background lockscreen playback & 3s prebuffer burst. |
 | **AirCast Studio** | Windows 10/11 | `.exe` / `.zip` (9.4 MB) | Desktop broadcaster with VirtualDJ / VLC / Winamp detection, DJ deck & mic auto-ducking. |
 
-- 📱 [Download Android APK v1.0.1](https://github.com/makhembu/goodlife-broadcaster-android/releases/download/v1.0.1/AirCast-Broadcaster-v1.0.1.apk)
-- 💻 [Download Windows Studio EXE v1.0.0](https://github.com/makhembu/goodlife-broadcaster-android/releases/download/v1.0.1/AirCast-Studio-Windows-v1.0.0.exe)
-- 📦 [Download Windows Studio ZIP v1.0.0](https://github.com/makhembu/goodlife-broadcaster-android/releases/download/v1.0.1/AirCast-Studio-Windows-v1.0.0.zip)
+- 📱 [Download Android APK v1.0.1](https://github.com/makhembu/broadcaster/releases/download/v1.0.1/AirCast-Broadcaster-v1.0.1.apk)
+- 💻 [Download Windows Studio EXE v1.0.0](https://github.com/makhembu/broadcaster/releases/download/v1.0.1/AirCast-Studio-Windows-v1.0.0.exe)
+- 📦 [Download Windows Studio ZIP v1.0.0](https://github.com/makhembu/broadcaster/releases/download/v1.0.1/AirCast-Studio-Windows-v1.0.0.zip)
 
 ---
 
