@@ -1,15 +1,37 @@
 // AirCast Studio - Windows Broadcaster Controller
 (function() {
   // Tauri IPC helper
+  const getTauriInvoke = () => {
+    if (window.__TAURI__ && window.__TAURI__.core && typeof window.__TAURI__.core.invoke === 'function') {
+      return window.__TAURI__.core.invoke;
+    }
+    if (window.__TAURI__ && typeof window.__TAURI__.invoke === 'function') {
+      return window.__TAURI__.invoke;
+    }
+    if (window.__TAURI_INTERNALS__ && typeof window.__TAURI_INTERNALS__.invoke === 'function') {
+      return window.__TAURI_INTERNALS__.invoke;
+    }
+    return null;
+  };
+
   const invoke = (cmd, args = {}) => {
-    if (window.__TAURI__ && window.__TAURI__.core && window.__TAURI__.core.invoke) {
-      return window.__TAURI__.core.invoke(cmd, args);
+    const tauriInvoker = getTauriInvoke();
+    if (tauriInvoker) {
+      return tauriInvoker(cmd, args);
     }
     console.warn(`[Tauri Mock] Invoke '${cmd}':`, args);
     return Promise.resolve(mockTauriCommand(cmd, args));
   };
 
   function mockTauriCommand(cmd, args) {
+    if (cmd === 'open_file_dialog') {
+      if (filePicker) filePicker.click();
+      return [];
+    }
+    if (cmd === 'open_folder_dialog') {
+      if (folderPicker) folderPicker.click();
+      return [];
+    }
     if (cmd === 'get_detected_apps') {
       return [
         { id: 'virtualdj', name: 'VirtualDJ', category: 'dj', installed: true, exe_path: 'C:\\Program Files\\VirtualDJ\\virtualdj.exe', download_url: 'https://www.virtualdj.com/download/', description: 'Professional DJ mixing software.' },
@@ -696,59 +718,103 @@
       };
     });
 
+    const importTracksToStudio = (tracks, title = 'Imported Tracks 📦') => {
+      if (!tracks || tracks.length === 0) return;
+      showLoading(title, `Imported ${tracks.length} tracks into crates`);
+      state.playlist.push(...tracks);
+      renderCratesBar();
+      renderPlaylist();
+      if (state.currentTrackIndex < 0 || state.playlist.length === tracks.length) {
+        selectTrack(0, false);
+      }
+      savePersistedState();
+      setTimeout(hideLoading, 500);
+    };
+
     // Listen to native Tauri OS drag-drop events
-    if (window.__TAURI__ && window.__TAURI__.event && window.__TAURI__.event.listen) {
-      window.__TAURI__.event.listen('aircast://files-dropped', (event) => {
-        const tracks = event.payload;
-        if (tracks && tracks.length > 0) {
-          showLoading('Crates Discovered! 📦', `Imported ${tracks.length} tracks into crates`);
-          state.playlist.push(...tracks);
-          renderCratesBar();
-          renderPlaylist();
-          if (state.currentTrackIndex < 0) selectTrack(0, false);
-          savePersistedState();
-          setTimeout(hideLoading, 600);
+    const listenTauriEvents = () => {
+      const tauriEvent = (window.__TAURI__ && window.__TAURI__.event) || (window.__TAURI_INTERNALS__ && window.__TAURI_INTERNALS__.event);
+      if (tauriEvent && typeof tauriEvent.listen === 'function') {
+        tauriEvent.listen('aircast://drag-enter', () => {
+          dropZone.classList.add('dragover');
+        });
+        tauriEvent.listen('aircast://drag-leave', () => {
+          dropZone.classList.remove('dragover');
+        });
+        tauriEvent.listen('aircast://files-dropped', (event) => {
+          dropZone.classList.remove('dragover');
+          importTracksToStudio(event.payload, 'Crates Discovered! 📦');
+        });
+      }
+
+      // Also listen on Tauri v2 getCurrentWebview() dragDropEvent if available
+      try {
+        if (window.__TAURI__ && window.__TAURI__.webview && typeof window.__TAURI__.webview.getCurrentWebview === 'function') {
+          const webview = window.__TAURI__.webview.getCurrentWebview();
+          if (webview && typeof webview.onDragDropEvent === 'function') {
+            webview.onDragDropEvent(async (e) => {
+              if (e.payload && e.payload.type === 'enter') {
+                dropZone.classList.add('dragover');
+              } else if (e.payload && e.payload.type === 'leave') {
+                dropZone.classList.remove('dragover');
+              } else if (e.payload && e.payload.type === 'drop') {
+                dropZone.classList.remove('dragover');
+                if (e.payload.paths && e.payload.paths.length > 0) {
+                  try {
+                    const tracks = await invoke('parse_audio_files', { paths: e.payload.paths });
+                    if (tracks && tracks.length > 0) {
+                      importTracksToStudio(tracks, 'Crates Discovered! 📦');
+                    }
+                  } catch (err) {
+                    console.error('Failed to parse dropped paths:', err);
+                  }
+                }
+              }
+            });
+          }
         }
-      });
-    }
+      } catch (err) {
+        console.warn('Webview onDragDropEvent registration skipped:', err);
+      }
+    };
+    listenTauriEvents();
 
     // Native & Web File / Folder Picking
     btnAddFiles.onclick = async () => {
-      try {
-        const tracks = await invoke('open_file_dialog');
-        if (tracks && tracks.length > 0) {
-          showLoading('Analyzing Audio Files...', `Imported ${tracks.length} tracks`);
-          state.playlist.push(...tracks);
-          renderCratesBar();
-          renderPlaylist();
-          if (state.currentTrackIndex < 0) selectTrack(0, false);
-          savePersistedState();
-          setTimeout(hideLoading, 400);
+      const tauriInvoker = getTauriInvoke();
+      if (tauriInvoker) {
+        try {
+          const tracks = await tauriInvoker('open_file_dialog');
+          if (tracks && tracks.length > 0) {
+            importTracksToStudio(tracks, 'Analyzing Audio Files...');
+          }
+          return;
+        } catch (e) {
+          console.warn('Native open_file_dialog failed, falling back to web filePicker:', e);
         }
-      } catch (e) {
-        filePicker.click();
       }
+      filePicker.click();
     };
 
     btnAddFolder.onclick = async () => {
-      try {
-        showLoading('Scanning Crates & Folders...', 'Select a music folder to auto-detect crates...');
-        const tracks = await invoke('open_folder_dialog');
-        if (tracks && tracks.length > 0) {
-          showLoading('Crates Generated! 📦', `Categorized ${tracks.length} songs into crates`);
-          state.playlist.push(...tracks);
-          renderCratesBar();
-          renderPlaylist();
-          if (state.currentTrackIndex < 0) selectTrack(0, false);
-          savePersistedState();
-          setTimeout(hideLoading, 500);
-        } else {
-          hideLoading();
+      const tauriInvoker = getTauriInvoke();
+      if (tauriInvoker) {
+        try {
+          const tracks = await tauriInvoker('open_folder_dialog');
+          if (tracks && tracks.length > 0) {
+            importTracksToStudio(tracks, 'Crates Generated! 📦');
+          }
+          return;
+        } catch (e) {
+          console.warn('Native open_folder_dialog failed, falling back to web folderPicker:', e);
         }
-      } catch (e) {
-        hideLoading();
-        folderPicker.click();
       }
+      folderPicker.click();
+    };
+
+    // Tapping / clicking the dropzone triggers the folder picker!
+    dropZone.onclick = () => {
+      btnAddFolder.click();
     };
 
     filePicker.onchange = (e) => {
@@ -818,21 +884,40 @@
       savePersistedState();
     };
 
-    // Drag and Drop files/folders
-    dropZone.ondragover = (e) => {
+    // Drag and Drop files/folders (Window and DropZone level)
+    const handleDragEnter = (e) => {
       e.preventDefault();
+      e.stopPropagation();
       dropZone.classList.add('dragover');
     };
-    dropZone.ondragleave = () => {
-      dropZone.classList.remove('dragover');
-    };
-    dropZone.ondrop = (e) => {
+    const handleDragOver = (e) => {
       e.preventDefault();
+      e.stopPropagation();
+      dropZone.classList.add('dragover');
+    };
+    const handleDragLeave = (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+      if (e.clientY <= 0 || e.clientX <= 0 || e.clientX >= window.innerWidth || e.clientY >= window.innerHeight) {
+        dropZone.classList.remove('dragover');
+      }
+    };
+    const handleDrop = (e) => {
+      e.preventDefault();
+      e.stopPropagation();
       dropZone.classList.remove('dragover');
-      if (e.dataTransfer.files && e.dataTransfer.files.length > 0) {
+      if (e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files.length > 0) {
         addFiles(e.dataTransfer.files, true);
       }
     };
+
+    window.addEventListener('dragenter', handleDragEnter);
+    window.addEventListener('dragover', handleDragOver);
+    window.addEventListener('dragleave', handleDragLeave);
+    window.addEventListener('drop', handleDrop);
+
+    dropZone.ondragover = handleDragOver;
+    dropZone.ondrop = handleDrop;
 
     // Mic Live Toggle
     btnMicToggle.onclick = async () => {

@@ -51,6 +51,8 @@ fn scan_folder_tree(folder_path: String) -> Vec<TrackItem> {
 fn open_file_dialog() -> Vec<TrackItem> {
     let files = rfd::FileDialog::new()
         .add_filter("Audio Files", &["mp3", "wav", "aac", "flac", "m4a", "ogg"])
+        .add_filter("All Files", &["*"])
+        .set_title("Select Audio Tracks to Broadcast")
         .pick_files();
 
     if let Some(paths) = files {
@@ -63,7 +65,9 @@ fn open_file_dialog() -> Vec<TrackItem> {
 
 #[tauri::command]
 fn open_folder_dialog() -> Vec<TrackItem> {
-    let folder = rfd::FileDialog::new().pick_folder();
+    let folder = rfd::FileDialog::new()
+        .set_title("Select Music Folder or Crate (e.g. Afro House, Amapiano)")
+        .pick_folder();
 
     if let Some(path) = folder {
         if let Some(path_str) = path.to_str() {
@@ -129,12 +133,22 @@ pub fn run() {
             controller: BroadcastController::new(),
         })
         .on_window_event(|window, event| {
-            if let tauri::WindowEvent::DragDrop(tauri::DragDropEvent::Drop { paths, .. }) = event {
-                let string_paths: Vec<String> = paths.iter().filter_map(|p| p.to_str().map(|s| s.to_string())).collect();
-                let tracks = parse_audio_files(string_paths);
-                if !tracks.is_empty() {
-                    let _ = window.emit("aircast://files-dropped", tracks);
+            match event {
+                tauri::WindowEvent::DragDrop(tauri::DragDropEvent::Enter { .. }) => {
+                    let _ = window.emit("aircast://drag-enter", ());
                 }
+                tauri::WindowEvent::DragDrop(tauri::DragDropEvent::Leave) => {
+                    let _ = window.emit("aircast://drag-leave", ());
+                }
+                tauri::WindowEvent::DragDrop(tauri::DragDropEvent::Drop { paths, .. }) => {
+                    let _ = window.emit("aircast://drag-leave", ());
+                    let string_paths: Vec<String> = paths.iter().filter_map(|p| p.to_str().map(|s| s.to_string())).collect();
+                    let tracks = parse_audio_files(string_paths);
+                    if !tracks.is_empty() {
+                        let _ = window.emit("aircast://files-dropped", tracks);
+                    }
+                }
+                _ => {}
             }
         })
         .invoke_handler(tauri::generate_handler![
@@ -155,4 +169,38 @@ pub fn run() {
         ])
         .run(tauri::generate_context!())
         .expect("error while running aircast studio");
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn test_parse_and_crate_detection() {
+        let test_dir = std::env::temp_dir().join("aircast_crate_test");
+        let crate_afro = test_dir.join("Afro House");
+        let crate_amapiano = test_dir.join("Amapiano");
+        let _ = std::fs::create_dir_all(&crate_afro);
+        let _ = std::fs::create_dir_all(&crate_amapiano);
+
+        // Copy sample MP3 or create dummy files
+        let track1 = crate_afro.join("Black Coffee - Drive.mp3");
+        let track2 = crate_amapiano.join("Kabza De Small - Nana Thula.mp3");
+        let _ = std::fs::write(&track1, b"ID3dummydata");
+        let _ = std::fs::write(&track2, b"ID3dummydata");
+
+        let tracks = scan_folder_tree(test_dir.to_str().unwrap().to_string());
+        assert_eq!(tracks.len(), 2);
+
+        let t1 = tracks.iter().find(|t| t.title.contains("Drive")).expect("Track 1 found");
+        assert_eq!(t1.crate_name, "Afro House");
+        assert_eq!(t1.artist, "Black Coffee");
+
+        let t2 = tracks.iter().find(|t| t.title.contains("Nana Thula")).expect("Track 2 found");
+        assert_eq!(t2.crate_name, "Amapiano");
+        assert_eq!(t2.artist, "Kabza De Small");
+
+        // Clean up
+        let _ = std::fs::remove_dir_all(&test_dir);
+    }
 }
