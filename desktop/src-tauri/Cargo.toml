@@ -23,3 +23,4 @@ mp3lame-encoder = "0.3"
 id3 = "1.17"
 base64 = "0.22"
 tokio = { version = "1", features = ["full"] }
+rfd = "0.18.0"

@@ -385,13 +385,33 @@ body {
   width: 64px;
   height: 64px;
   border-radius: 50%;
-  background: radial-gradient(circle, #222 30%, #111 60%, #000 100%);
-  border: 2px solid #333;
+  background: radial-gradient(circle, #222 25%, #111 50%, #050505 100%);
+  border: 2px solid #3b4963;
   display: flex;
   align-items: center;
   justify-content: center;
-  box-shadow: 0 4px 10px rgba(0,0,0,0.5);
+  box-shadow: 0 4px 12px rgba(0,0,0,0.6), inset 0 0 10px rgba(0,0,0,0.8);
   flex-shrink: 0;
+  position: relative;
+  transition: transform 0.3s;
+}
+
+.vinyl-art::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  background: conic-gradient(from 0deg, transparent 0deg, rgba(255,255,255,0.08) 60deg, transparent 120deg, transparent 180deg, rgba(255,255,255,0.08) 240deg, transparent 300deg);
+  pointer-events: none;
+}
+
+.vinyl-art.spinning {
+  animation: spinTurntable 2.4s linear infinite;
+}
+
+@keyframes spinTurntable {
+  from { transform: rotate(0deg); }
+  to { transform: rotate(360deg); }
 }
 
 .vinyl-label {

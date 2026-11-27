@@ -557,6 +557,11 @@
       btnPlayPause.classList.add('active');
     }
 
+    const vinylArt = document.getElementById('vinylArt');
+    if (vinylArt) {
+      vinylArt.classList.toggle('spinning', state.isPlaying || state.isLive);
+    }
+
     renderPlaylist();
     savePersistedState();
   }
@@ -624,6 +629,10 @@
 
   function updateBroadcastUI(isLive) {
     state.isLive = isLive;
+    const vinylArt = document.getElementById('vinylArt');
+    if (vinylArt) {
+      vinylArt.classList.toggle('spinning', isLive || state.isPlaying);
+    }
     if (isLive) {
       btnGoLive.classList.add('active');
       btnGoLiveText.textContent = 'STOP STREAM';
@@ -687,9 +696,60 @@
       };
     });
 
-    // File & Folder Pickers
-    btnAddFiles.onclick = () => filePicker.click();
-    btnAddFolder.onclick = () => folderPicker.click();
+    // Listen to native Tauri OS drag-drop events
+    if (window.__TAURI__ && window.__TAURI__.event && window.__TAURI__.event.listen) {
+      window.__TAURI__.event.listen('aircast://files-dropped', (event) => {
+        const tracks = event.payload;
+        if (tracks && tracks.length > 0) {
+          showLoading('Crates Discovered! 📦', `Imported ${tracks.length} tracks into crates`);
+          state.playlist.push(...tracks);
+          renderCratesBar();
+          renderPlaylist();
+          if (state.currentTrackIndex < 0) selectTrack(0, false);
+          savePersistedState();
+          setTimeout(hideLoading, 600);
+        }
+      });
+    }
+
+    // Native & Web File / Folder Picking
+    btnAddFiles.onclick = async () => {
+      try {
+        const tracks = await invoke('open_file_dialog');
+        if (tracks && tracks.length > 0) {
+          showLoading('Analyzing Audio Files...', `Imported ${tracks.length} tracks`);
+          state.playlist.push(...tracks);
+          renderCratesBar();
+          renderPlaylist();
+          if (state.currentTrackIndex < 0) selectTrack(0, false);
+          savePersistedState();
+          setTimeout(hideLoading, 400);
+        }
+      } catch (e) {
+        filePicker.click();
+      }
+    };
+
+    btnAddFolder.onclick = async () => {
+      try {
+        showLoading('Scanning Crates & Folders...', 'Select a music folder to auto-detect crates...');
+        const tracks = await invoke('open_folder_dialog');
+        if (tracks && tracks.length > 0) {
+          showLoading('Crates Generated! 📦', `Categorized ${tracks.length} songs into crates`);
+          state.playlist.push(...tracks);
+          renderCratesBar();
+          renderPlaylist();
+          if (state.currentTrackIndex < 0) selectTrack(0, false);
+          savePersistedState();
+          setTimeout(hideLoading, 500);
+        } else {
+          hideLoading();
+        }
+      } catch (e) {
+        hideLoading();
+        folderPicker.click();
+      }
+    };
 
     filePicker.onchange = (e) => {
       if (e.target.files && e.target.files.length > 0) {

@@ -3,7 +3,7 @@ pub mod icecast;
 pub mod audio;
 pub mod detector;
 
-use tauri::State;
+use tauri::{Emitter, State};
 use crate::audio::{list_audio_devices, parse_track, BroadcastController};
 use crate::detector::{detect_media_apps, launch_app, DetectedApp};
 use crate::icecast::connect_icecast;
@@ -45,6 +45,35 @@ fn parse_audio_files(paths: Vec<String>) -> Vec<TrackItem> {
 #[tauri::command]
 fn scan_folder_tree(folder_path: String) -> Vec<TrackItem> {
     crate::audio::scan_folder_recursive(&folder_path)
+}
+
+#[tauri::command]
+fn open_file_dialog() -> Vec<TrackItem> {
+    let files = rfd::FileDialog::new()
+        .add_filter("Audio Files", &["mp3", "wav", "aac", "flac", "m4a", "ogg"])
+        .pick_files();
+
+    if let Some(paths) = files {
+        let string_paths: Vec<String> = paths.into_iter().filter_map(|p| p.to_str().map(|s| s.to_string())).collect();
+        parse_audio_files(string_paths)
+    } else {
+        Vec::new()
+    }
+}
+
+#[tauri::command]
+fn open_folder_dialog() -> Vec<TrackItem> {
+    let folder = rfd::FileDialog::new().pick_folder();
+
+    if let Some(path) = folder {
+        if let Some(path_str) = path.to_str() {
+            scan_folder_tree(path_str.to_string())
+        } else {
+            Vec::new()
+        }
+    } else {
+        Vec::new()
+    }
 }
 
 #[tauri::command]
@@ -99,12 +128,23 @@ pub fn run() {
         .manage(AppState {
             controller: BroadcastController::new(),
         })
+        .on_window_event(|window, event| {
+            if let tauri::WindowEvent::DragDrop(tauri::DragDropEvent::Drop { paths, .. }) = event {
+                let string_paths: Vec<String> = paths.iter().filter_map(|p| p.to_str().map(|s| s.to_string())).collect();
+                let tracks = parse_audio_files(string_paths);
+                if !tracks.is_empty() {
+                    let _ = window.emit("aircast://files-dropped", tracks);
+                }
+            }
+        })
         .invoke_handler(tauri::generate_handler![
             get_audio_devices,
             get_detected_apps,
             launch_external_app,
             parse_audio_files,
             scan_folder_tree,
+            open_file_dialog,
+            open_folder_dialog,
             test_connection,
             start_broadcast,
             stop_broadcast,
