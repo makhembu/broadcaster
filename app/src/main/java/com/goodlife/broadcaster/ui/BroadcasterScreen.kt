@@ -99,11 +99,19 @@ fun BroadcasterScreen(
                 onToggleShuffle = viewModel::toggleShuffle
             )
 
-            // Universal Playlist Deck
+            // Universal Playlist Deck with Serato-style Crates
             PlaylistDeck(
                 playlist = uiState.playlist,
+                displayedTracks = uiState.displayedTracks,
+                crates = uiState.crates,
+                selectedCrate = uiState.selectedCrate,
                 currentIndex = uiState.currentIndex,
+                isScanningFolder = uiState.isScanningFolder,
+                scanningStatus = uiState.scanningStatus,
                 onSelectTrack = viewModel::selectTrack,
+                onSelectCrate = viewModel::selectCrate,
+                onPlayCrate = viewModel::playCrate,
+                onShuffleCrate = viewModel::shuffleCrate,
                 onRemoveTrack = viewModel::removeTrack,
                 onPickFiles = onPickFiles,
                 onPickFolder = onPickFolder,

@@ -52,3 +52,27 @@ fn test_live_icecast_connection_and_burst() {
     stream.flush().expect("Final flush failed");
     println!("Paced streaming test passed! Connection remained stable and active.");
 }
+
+#[test]
+fn test_crate_and_folder_parsing() {
+    let dummy_dir = std::env::temp_dir().join("aircast_crate_test");
+    let afrohouse_dir = dummy_dir.join("Afro House");
+    let amapiano_dir = dummy_dir.join("Amapiano");
+    let _ = std::fs::create_dir_all(&afrohouse_dir);
+    let _ = std::fs::create_dir_all(&amapiano_dir);
+
+    let song1 = afrohouse_dir.join("track1.mp3");
+    let song2 = amapiano_dir.join("track2.mp3");
+    let _ = std::fs::write(&song1, b"ID3dummy");
+    let _ = std::fs::write(&song2, b"ID3dummy");
+
+    let tracks = aircast_lib::audio::scan_folder_recursive(dummy_dir.to_str().unwrap());
+    println!("Found scanned crate tracks: {}", tracks.len());
+    for t in &tracks {
+        println!(" - Track: {} | Crate: {}", t.title, t.crate_name);
+    }
+    assert!(tracks.iter().any(|t| t.crate_name == "Afro House"));
+    assert!(tracks.iter().any(|t| t.crate_name == "Amapiano"));
+
+    let _ = std::fs::remove_dir_all(&dummy_dir);
+}

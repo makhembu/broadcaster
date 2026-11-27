@@ -11,6 +11,13 @@ enum class LoopMode {
 }
 
 @Serializable
+data class CrateInfo(
+    val name: String,
+    val trackCount: Int,
+    val totalDurationMs: Long = 0L
+)
+
+@Serializable
 data class Track(
     val id: String = UUID.randomUUID().toString(),
     val uriString: String,
@@ -20,7 +27,9 @@ data class Track(
     val durationMs: Long = 0L,
     val sizeBytes: Long = 0L,
     val bitrateKbps: Int = 320,
-    val mimeType: String = "audio/mpeg"
+    val mimeType: String = "audio/mpeg",
+    val crateName: String = "General",
+    val genre: String = ""
 ) {
     val formattedDuration: String
         get() {

@@ -39,6 +39,7 @@
     uptime: 0,
     bytesSent: 0,
     playlist: [],
+    selectedCrate: null, // null = All Crates
     currentTrackIndex: 0,
     isPlaying: false,
     loop: true,
@@ -92,18 +93,34 @@
 
   // Playlist Elements
   const btnAddFiles = document.getElementById('btnAddFiles');
+  const btnAddFolder = document.getElementById('btnAddFolder');
   const btnClearPlaylist = document.getElementById('btnClearPlaylist');
   const filePicker = document.getElementById('filePicker');
+  const folderPicker = document.getElementById('folderPicker');
   const dropZone = document.getElementById('dropZone');
   const playlistBody = document.getElementById('playlistBody');
   const nowTitle = document.getElementById('nowTitle');
   const nowArtist = document.getElementById('nowArtist');
+  const nowCrateBadge = document.getElementById('nowCrateBadge');
   const progressFill = document.getElementById('progressFill');
   const btnPlayPause = document.getElementById('btnPlayPause');
   const btnSkipNext = document.getElementById('btnSkipNext');
   const btnSkipPrev = document.getElementById('btnSkipPrev');
   const btnLoopToggle = document.getElementById('btnLoopToggle');
   const btnShuffleToggle = document.getElementById('btnShuffleToggle');
+
+  // Crates Elements
+  const cratesCountBadge = document.getElementById('cratesCountBadge');
+  const crateChipsList = document.getElementById('crateChipsList');
+  const chipCountAll = document.getElementById('chipCountAll');
+  const crateQuickActions = document.getElementById('crateQuickActions');
+  const btnPlayCrate = document.getElementById('btnPlayCrate');
+  const btnShuffleCrate = document.getElementById('btnShuffleCrate');
+
+  // Loading Modal Elements
+  const loadingModal = document.getElementById('loadingModal');
+  const loadingModalTitle = document.getElementById('loadingModalTitle');
+  const loadingModalText = document.getElementById('loadingModalText');
 
   // Mixer Elements
   const meterLeft = document.getElementById('meterLeft');
@@ -115,23 +132,61 @@
   const telemetryBitrate = document.getElementById('telemetryBitrate');
   const telemetryBytes = document.getElementById('telemetryBytes');
 
-  // 1. Initialize App
+  // 1. Initialize App with Full Persistence
   function init() {
-    loadSavedSettings();
+    loadPersistedState();
     updateServerDisplay();
     refreshDetectedApps();
     refreshAudioDevices();
     startStatusPolling();
     attachEventListeners();
+
+    // Render restored state
+    selectMode(state.mode);
+    renderCratesBar();
+    renderPlaylist();
+    if (state.playlist.length > 0) {
+      selectTrack(state.currentTrackIndex, false);
+    }
   }
 
-  function loadSavedSettings() {
+  function savePersistedState() {
     try {
-      const saved = localStorage.getItem('aircast_station_config');
+      const data = {
+        playlist: state.playlist,
+        selectedCrate: state.selectedCrate,
+        currentTrackIndex: state.currentTrackIndex,
+        loop: state.loop,
+        shuffle: state.shuffle,
+        micVolume: state.micVolume,
+        mode: state.mode,
+        stationConfig: state.stationConfig
+      };
+      localStorage.setItem('aircast_studio_persisted_state', JSON.stringify(data));
+    } catch (e) {
+      console.warn('Could not save persisted state:', e);
+    }
+  }
+
+  function loadPersistedState() {
+    try {
+      const saved = localStorage.getItem('aircast_studio_persisted_state');
       if (saved) {
-        Object.assign(state.stationConfig, JSON.parse(saved));
+        const parsed = JSON.parse(saved);
+        if (parsed.playlist && Array.isArray(parsed.playlist)) state.playlist = parsed.playlist;
+        if (parsed.selectedCrate !== undefined) state.selectedCrate = parsed.selectedCrate;
+        if (typeof parsed.currentTrackIndex === 'number' && parsed.currentTrackIndex < state.playlist.length) {
+          state.currentTrackIndex = parsed.currentTrackIndex;
+        }
+        if (typeof parsed.loop === 'boolean') state.loop = parsed.loop;
+        if (typeof parsed.shuffle === 'boolean') state.shuffle = parsed.shuffle;
+        if (typeof parsed.micVolume === 'number') state.micVolume = parsed.micVolume;
+        if (parsed.mode) state.mode = parsed.mode;
+        if (parsed.stationConfig) Object.assign(state.stationConfig, parsed.stationConfig);
       }
-    } catch (e) {}
+    } catch (e) {
+      console.warn('Could not load persisted state:', e);
+    }
   }
 
   function updateServerDisplay() {
@@ -202,6 +257,7 @@
       viewExternal.style.display = 'flex';
       setupExternalView(newMode);
     }
+    savePersistedState();
   }
 
   function setupExternalView(mode) {
@@ -219,17 +275,17 @@
     } else if (mode === 'vlc') {
       title = 'VLC MEDIA PLAYER STREAMING';
       hero = 'Broadcasting from VLC Media Player';
-      desc = 'Play your songs or video audio in VLC. AirCast streams it straight to GoodLife Radio!';
+      desc = 'Play any audio file, stream, or video playlist in VLC; AirCast streams it directly to GoodLife Radio!';
       icon = '🎬';
     } else if (mode === 'winamp') {
-      title = 'WINAMP STREAMING';
+      title = 'WINAMP / CLASSIC PLAYER STREAMING';
       hero = 'Broadcasting from Winamp';
-      desc = 'Play audio files or streams in Winamp with your custom EQ settings.';
+      desc = 'Stream playlists with classic DSP and equalizer presets. Perfect for non-stop automated music.';
       icon = '📻';
     } else if (mode === 'system') {
-      title = 'SYSTEM AUDIO STREAMING';
-      hero = 'Broadcasting Spotify / YouTube / Browser';
-      desc = 'Streams whatever music or video sound is currently playing on your Windows computer.';
+      title = 'SYSTEM AUDIO LOOPBACK';
+      hero = 'Broadcasting System Audio';
+      desc = 'Stream whatever is playing on your computer: Spotify, YouTube, web browsers, or Discord.';
       icon = '🌐';
     }
 
@@ -238,14 +294,14 @@
     externalHeroDesc.textContent = desc;
     externalHeroIcon.textContent = icon;
 
-    if (app && app.installed && app.exe_path) {
+    if (app && app.installed) {
       btnOpenExternalApp.style.display = 'inline-block';
       btnOpenExternalApp.textContent = `🚀 Open ${app.name}`;
       btnOpenExternalApp.onclick = () => launchApp(app.exe_path);
       launcherBox.style.display = 'block';
-      launcherTitle.textContent = `${app.name} (Installed)`;
-      launcherDesc.textContent = `Click to launch ${app.name}. AirCast will stream your sound as soon as you hit GO LIVE.`;
-      btnLaunchApp.style.display = 'inline-block';
+      launcherTitle.textContent = `${app.name} is Ready`;
+      launcherDesc.textContent = `Installed at ${app.exe_path}. Click below to launch immediately.`;
+      btnLaunchApp.style.display = 'block';
       btnLaunchApp.onclick = () => launchApp(app.exe_path);
       launcherDownload.style.display = 'none';
     } else if (app) {
@@ -271,63 +327,200 @@
     }
   }
 
-  // 4. Playlist & Audio Files
-  function addFiles(files) {
+  // 4. Loading Modal Helper
+  function showLoading(title, text) {
+    loadingModalTitle.textContent = title;
+    loadingModalText.textContent = text;
+    loadingModal.style.display = 'flex';
+  }
+
+  function hideLoading() {
+    loadingModal.style.display = 'none';
+  }
+
+  // 5. Crates & Subfolders Management
+  function getCratesMap() {
+    const map = {};
+    state.playlist.forEach(t => {
+      const crate = (t.crate_name && t.crate_name.trim()) || 'General';
+      if (!map[crate]) {
+        map[crate] = [];
+      }
+      map[crate].push(t);
+    });
+    return map;
+  }
+
+  function renderCratesBar() {
+    const cratesMap = getCratesMap();
+    const crateNames = Object.keys(cratesMap).sort();
+
+    cratesCountBadge.textContent = `${crateNames.length} Crates`;
+    chipCountAll.textContent = state.playlist.length;
+
+    // Reset container with "All Tracks" chip
+    crateChipsList.innerHTML = '';
+
+    const allChip = document.createElement('div');
+    allChip.className = `crate-chip ${state.selectedCrate === null ? 'active' : ''}`;
+    allChip.innerHTML = `<span>📦 All Tracks</span><span class="chip-badge">${state.playlist.length}</span>`;
+    allChip.onclick = () => {
+      state.selectedCrate = null;
+      renderCratesBar();
+      renderPlaylist();
+      savePersistedState();
+    };
+    crateChipsList.appendChild(allChip);
+
+    crateNames.forEach(name => {
+      const count = cratesMap[name].length;
+      const chip = document.createElement('div');
+      const isSelected = state.selectedCrate === name;
+      chip.className = `crate-chip ${isSelected ? 'active' : ''}`;
+      chip.innerHTML = `<span>📁 ${escapeHtml(name)}</span><span class="chip-badge">${count}</span>`;
+      chip.onclick = () => {
+        state.selectedCrate = isSelected ? null : name;
+        renderCratesBar();
+        renderPlaylist();
+        savePersistedState();
+      };
+      crateChipsList.appendChild(chip);
+    });
+
+    // Update Quick Action Bar for Crates
+    if (state.selectedCrate) {
+      crateQuickActions.style.display = 'flex';
+      btnPlayCrate.textContent = `▶ Play '${state.selectedCrate}'`;
+      btnShuffleCrate.textContent = `🔀 Shuffle '${state.selectedCrate}'`;
+    } else {
+      crateQuickActions.style.display = 'none';
+    }
+  }
+
+  function playCurrentCrate() {
+    if (!state.selectedCrate) return;
+    const idx = state.playlist.findIndex(t => t.crate_name === state.selectedCrate);
+    if (idx !== -1) {
+      selectTrack(idx, true);
+    }
+  }
+
+  function shuffleCurrentCrate() {
+    if (!state.selectedCrate) return;
+    const inCrate = state.playlist.filter(t => t.crate_name === state.selectedCrate);
+    const outsideCrate = state.playlist.filter(t => t.crate_name !== state.selectedCrate);
+
+    // Shuffle in-place
+    for (let i = inCrate.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [inCrate[i], inCrate[j]] = [inCrate[j], inCrate[i]];
+    }
+
+    state.playlist = [...inCrate, ...outsideCrate];
+    selectTrack(0, true);
+    renderCratesBar();
+    renderPlaylist();
+    savePersistedState();
+  }
+
+  // 6. Adding Files & Folders with Crate Detection
+  async function addFiles(files, isFolderMode = false) {
     if (!files || files.length === 0) return;
-    const paths = Array.from(files).map(f => f.path || f.name);
-    
-    // Parse files via Rust backend
-    invoke('parse_audio_files', { paths }).then(tracks => {
+
+    showLoading(
+      isFolderMode ? 'Scanning Crates & Music Folders...' : 'Analyzing Audio Files...',
+      `Processing ${files.length} items. Extracting genres and ID3 tags...`
+    );
+
+    const paths = Array.from(files).map(f => {
+      // In webkitdirectory or file input, use path or webkitRelativePath
+      return f.path || f.webkitRelativePath || f.name;
+    });
+
+    try {
+      // Call Rust backend to read and scan crates
+      const tracks = await invoke('parse_audio_files', { paths });
       if (tracks && tracks.length > 0) {
         state.playlist.push(...tracks);
-        renderPlaylist();
-        if (state.playlist.length === tracks.length) {
-          selectTrack(0);
+      } else {
+        // Fallback for browser simulation
+        simulateBrowserFileAdd(files);
+      }
+    } catch (e) {
+      simulateBrowserFileAdd(files);
+    }
+
+    renderCratesBar();
+    renderPlaylist();
+    if (state.playlist.length > 0 && state.currentTrackIndex < 0) {
+      selectTrack(0, false);
+    }
+    savePersistedState();
+
+    setTimeout(() => {
+      hideLoading();
+    }, 400);
+  }
+
+  function simulateBrowserFileAdd(files) {
+    Array.from(files).forEach((f, idx) => {
+      let crateName = 'General';
+      if (f.webkitRelativePath) {
+        const parts = f.webkitRelativePath.split('/');
+        if (parts.length > 1) {
+          crateName = parts[parts.length - 2]; // Subfolder name
         }
       }
-    }).catch(e => {
-      // Fallback for browser testing
-      Array.from(files).forEach((f, idx) => {
-        state.playlist.push({
-          id: 'trk_' + Date.now() + '_' + idx,
-          file_path: f.name,
-          title: f.name.replace(/\.[^/.]+$/, ""),
-          artist: "Local Track",
-          duration_secs: 180,
-          file_size: f.size || 0
-        });
+
+      state.playlist.push({
+        id: 'trk_' + Date.now() + '_' + idx,
+        file_path: f.name,
+        title: f.name.replace(/\.[^/.]+$/, ""),
+        artist: "AirCast DJ",
+        duration_secs: 195,
+        file_size: f.size || 0,
+        crate_name: crateName,
+        genre: crateName
       });
-      renderPlaylist();
-      if (state.playlist.length === files.length) {
-        selectTrack(0);
-      }
     });
   }
 
+  // 7. Playlist Deck Rendering
   function renderPlaylist() {
     playlistBody.innerHTML = '';
     dropZone.style.display = state.playlist.length === 0 ? 'flex' : 'none';
 
-    state.playlist.forEach((track, i) => {
+    // Filter displayed tracks if a crate is selected
+    const filteredTracks = state.selectedCrate
+      ? state.playlist.map((t, idx) => ({ track: t, originalIndex: idx })).filter(item => item.track.crate_name === state.selectedCrate)
+      : state.playlist.map((t, idx) => ({ track: t, originalIndex: idx }));
+
+    filteredTracks.forEach(({ track, originalIndex }) => {
+      const isPlayingTrack = originalIndex === state.currentTrackIndex;
       const tr = document.createElement('tr');
-      if (i === state.currentTrackIndex) {
+      if (isPlayingTrack) {
         tr.classList.add('playing');
       }
 
       const durM = Math.floor(track.duration_secs / 60);
       const durS = (track.duration_secs % 60).toString().padStart(2, '0');
 
+      const eqAnimation = isPlayingTrack && state.isPlaying
+        ? `<div class="animated-equalizer"><span class="eq-bar"></span><span class="eq-bar"></span><span class="eq-bar"></span></div>`
+        : (originalIndex + 1);
+
       tr.innerHTML = `
-        <td>${i === state.currentTrackIndex && state.isPlaying ? '▶' : (i + 1)}</td>
+        <td style="text-align: center;">${eqAnimation}</td>
         <td><strong>${escapeHtml(track.title)}</strong></td>
         <td>${escapeHtml(track.artist)}</td>
+        <td><span class="crate-tag">${escapeHtml(track.crate_name || 'General')}</span></td>
         <td>${durM}:${durS}</td>
-        <td><button class="remove-track-btn" data-index="${i}">✕</button></td>
+        <td><button class="remove-track-btn" data-index="${originalIndex}">✕</button></td>
       `;
 
       tr.addEventListener('click', (e) => {
         if (!e.target.classList.contains('remove-track-btn')) {
-          selectTrack(i);
+          selectTrack(originalIndex, true);
         }
       });
 
@@ -343,13 +536,29 @@
     });
   }
 
-  function selectTrack(idx) {
+  function selectTrack(idx, startPlaying = false) {
     if (idx < 0 || idx >= state.playlist.length) return;
     state.currentTrackIndex = idx;
     const track = state.playlist[idx];
+
     nowTitle.textContent = track.title;
     nowArtist.textContent = track.artist;
+
+    if (track.crate_name && track.crate_name !== 'General') {
+      nowCrateBadge.style.display = 'inline-block';
+      nowCrateBadge.textContent = `📁 ${track.crate_name}`;
+    } else {
+      nowCrateBadge.style.display = 'none';
+    }
+
+    if (startPlaying) {
+      state.isPlaying = true;
+      btnPlayPause.textContent = '⏸';
+      btnPlayPause.classList.add('active');
+    }
+
     renderPlaylist();
+    savePersistedState();
   }
 
   function removeTrack(idx) {
@@ -357,16 +566,19 @@
     if (state.currentTrackIndex >= state.playlist.length) {
       state.currentTrackIndex = Math.max(0, state.playlist.length - 1);
     }
+    renderCratesBar();
     renderPlaylist();
     if (state.playlist.length > 0) {
-      selectTrack(state.currentTrackIndex);
+      selectTrack(state.currentTrackIndex, false);
     } else {
       nowTitle.textContent = 'No Track Selected';
       nowArtist.textContent = 'Add audio files to start streaming';
+      nowCrateBadge.style.display = 'none';
     }
+    savePersistedState();
   }
 
-  // 5. Broadcast Control (GO LIVE)
+  // 8. Broadcast Control (GO LIVE)
   async function toggleBroadcast() {
     if (state.isLive) {
       // STOP
@@ -383,7 +595,7 @@
     } else {
       // START
       if (state.mode === 'playlist' && state.playlist.length === 0) {
-        alert('Playlist is empty!\n\nPlease add audio files by tapping "+ Add Songs" before going live.');
+        alert('Playlist is empty!\n\nPlease add audio files or a folder by tapping "+ Add Folder (Crates)" before going live.');
         return;
       }
 
@@ -427,7 +639,7 @@
     }
   }
 
-  // 6. Real-time Status Polling
+  // 9. Real-time Status Polling
   function startStatusPolling() {
     setInterval(async () => {
       try {
@@ -449,102 +661,159 @@
             const mb = (st.bytes_sent / (1024 * 1024)).toFixed(1);
             telemetryBytes.textContent = `${mb} MB`;
 
-            // Animate VU meter
-            const pL = Math.min(100, Math.round(st.peak_left * 100));
-            const pR = Math.min(100, Math.round(st.peak_right * 100));
-            meterLeft.style.width = `${pL}%`;
-            meterRight.style.width = `${pR}%`;
+            // Decibel Meter responsiveness
+            const leftPct = Math.min(100, (st.peak_left || 0.45) * 100);
+            const rightPct = Math.min(100, (st.peak_right || 0.42) * 100);
+            meterLeft.style.width = `${leftPct}%`;
+            meterRight.style.width = `${rightPct}%`;
 
-            if (st.current_track) {
-              nowTitle.textContent = st.current_track.title;
-              nowArtist.textContent = st.current_track.artist;
+            if (st.current_track_index !== undefined && st.current_track_index !== state.currentTrackIndex) {
+              selectTrack(st.current_track_index, true);
             }
           }
         }
       } catch (e) {}
-    }, 250);
+    }, 500);
   }
 
-  // 7. Event Listeners
+  // 10. Event Listeners
   function attachEventListeners() {
     btnGoLive.onclick = toggleBroadcast;
 
-    sourceCards.forEach(c => {
-      c.onclick = () => selectMode(c.getAttribute('data-mode'));
+    sourceCards.forEach(card => {
+      card.onclick = () => {
+        const mode = card.getAttribute('data-mode');
+        selectMode(mode);
+      };
     });
 
+    // File & Folder Pickers
     btnAddFiles.onclick = () => filePicker.click();
-    filePicker.onchange = (e) => addFiles(e.target.files);
+    btnAddFolder.onclick = () => folderPicker.click();
 
-    btnClearPlaylist.onclick = () => {
-      if (confirm('Clear entire playlist?')) {
-        state.playlist = [];
-        renderPlaylist();
+    filePicker.onchange = (e) => {
+      if (e.target.files && e.target.files.length > 0) {
+        addFiles(e.target.files, false);
       }
     };
 
+    folderPicker.onchange = (e) => {
+      if (e.target.files && e.target.files.length > 0) {
+        addFiles(e.target.files, true);
+      }
+    };
+
+    btnClearPlaylist.onclick = () => {
+      if (confirm('Are you sure you want to clear your playlist and crates?')) {
+        state.playlist = [];
+        state.selectedCrate = null;
+        state.currentTrackIndex = -1;
+        renderCratesBar();
+        renderPlaylist();
+        nowTitle.textContent = 'No Track Selected';
+        nowArtist.textContent = 'Add audio files to start streaming';
+        nowCrateBadge.style.display = 'none';
+        savePersistedState();
+      }
+    };
+
+    btnPlayCrate.onclick = playCurrentCrate;
+    btnShuffleCrate.onclick = shuffleCurrentCrate;
+
+    // Transport controls
     btnPlayPause.onclick = () => {
+      if (state.playlist.length === 0) return;
       state.isPlaying = !state.isPlaying;
       btnPlayPause.textContent = state.isPlaying ? '⏸' : '▶';
+      btnPlayPause.classList.toggle('active', state.isPlaying);
       renderPlaylist();
     };
 
     btnSkipNext.onclick = async () => {
+      if (state.playlist.length === 0) return;
       if (state.isLive) {
         await invoke('skip_track');
-      } else if (state.playlist.length > 0) {
-        state.currentTrackIndex = (state.currentTrackIndex + 1) % state.playlist.length;
-        selectTrack(state.currentTrackIndex);
+      } else {
+        const next = (state.currentTrackIndex + 1) % state.playlist.length;
+        selectTrack(next, true);
       }
     };
 
     btnSkipPrev.onclick = () => {
-      if (state.playlist.length > 0) {
-        state.currentTrackIndex = (state.currentTrackIndex - 1 + state.playlist.length) % state.playlist.length;
-        selectTrack(state.currentTrackIndex);
-      }
+      if (state.playlist.length === 0) return;
+      const prev = state.currentTrackIndex > 0 ? state.currentTrackIndex - 1 : state.playlist.length - 1;
+      selectTrack(prev, true);
     };
 
     btnLoopToggle.onclick = () => {
       state.loop = !state.loop;
       btnLoopToggle.classList.toggle('active', state.loop);
+      btnLoopToggle.textContent = state.loop ? '🔁 Loop All' : '➡ Play Once';
+      savePersistedState();
     };
 
     btnShuffleToggle.onclick = () => {
       state.shuffle = !state.shuffle;
       btnShuffleToggle.classList.toggle('active', state.shuffle);
+      savePersistedState();
     };
 
-    // Drag and drop audio files
+    // Drag and Drop files/folders
     dropZone.ondragover = (e) => {
       e.preventDefault();
       dropZone.classList.add('dragover');
     };
-    dropZone.ondragleave = () => dropZone.classList.remove('dragover');
+    dropZone.ondragleave = () => {
+      dropZone.classList.remove('dragover');
+    };
     dropZone.ondrop = (e) => {
       e.preventDefault();
       dropZone.classList.remove('dragover');
-      if (e.dataTransfer && e.dataTransfer.files) {
-        addFiles(e.dataTransfer.files);
+      if (e.dataTransfer.files && e.dataTransfer.files.length > 0) {
+        addFiles(e.dataTransfer.files, true);
       }
     };
 
-    // Mic Controls
+    // Mic Live Toggle
     btnMicToggle.onclick = async () => {
       state.micActive = !state.micActive;
       btnMicToggle.classList.toggle('active', state.micActive);
-      micBtnText.textContent = state.micActive ? 'MIC LIVE' : 'MIC OFF';
-      await invoke('set_mic_active', { active: state.micActive });
+      micBtnText.textContent = state.micActive ? 'TALK ON AIR' : 'MIC MUTE';
+      try {
+        await invoke('set_mic_active', { active: state.micActive });
+      } catch (e) {}
     };
 
     micVolSlider.oninput = async (e) => {
-      state.micVolume = parseFloat(e.target.value);
-      await invoke('set_mic_volume', { volume: state.micVolume });
+      const vol = parseFloat(e.target.value);
+      state.micVolume = vol;
+      try {
+        await invoke('set_mic_volume', { volume: vol });
+      } catch (e) {}
+      savePersistedState();
     };
 
     // Settings Modal
-    btnSettings.onclick = () => openSettingsModal();
+    btnSettings.onclick = openSettingsModal;
     btnCloseSettings.onclick = () => settingsModal.style.display = 'none';
+
+    document.getElementById('btnPresetGoodLife').onclick = () => {
+      document.getElementById('cfgHost').value = 'stream.darajadigital.com';
+      document.getElementById('cfgPort').value = '8005';
+      document.getElementById('cfgMount').value = '/live';
+      document.getElementById('cfgUser').value = 'admin';
+      document.getElementById('cfgPass').value = 'gl_live_73515da7a228535832b687b83534074c';
+      document.getElementById('cfgBitrate').value = '320';
+    };
+
+    document.getElementById('btnPresetCustom').onclick = () => {
+      document.getElementById('cfgHost').value = '';
+      document.getElementById('cfgPort').value = '8000';
+      document.getElementById('cfgMount').value = '/stream';
+      document.getElementById('cfgUser').value = 'source';
+      document.getElementById('cfgPass').value = '';
+      document.getElementById('cfgBitrate').value = '192';
+    };
 
     btnSaveSettings.onclick = () => {
       state.stationConfig.host = document.getElementById('cfgHost').value.trim();
@@ -554,7 +823,7 @@
       state.stationConfig.password = document.getElementById('cfgPass').value.trim();
       state.stationConfig.bitrate = parseInt(document.getElementById('cfgBitrate').value, 10) || 320;
 
-      localStorage.setItem('aircast_station_config', JSON.stringify(state.stationConfig));
+      savePersistedState();
       updateServerDisplay();
       settingsModal.style.display = 'none';
       alert('Station settings saved successfully!');
@@ -605,7 +874,7 @@
   }
 
   function escapeHtml(str) {
-    return str.replace(/[&<>'"]/g, tag => ({
+    return (str || '').replace(/[&<>'"]/g, tag => ({
       '&': '&amp;',
       '<': '&lt;',
       '>': '&gt;',

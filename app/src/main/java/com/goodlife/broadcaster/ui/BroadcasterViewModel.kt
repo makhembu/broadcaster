@@ -85,6 +85,16 @@ class BroadcasterViewModel(application: Application) : AndroidViewModel(applicat
                 }
             }
             viewModelScope.launch {
+                service.playlistManager.crates.collect { crateList ->
+                    _uiState.update { it.copy(crates = crateList) }
+                }
+            }
+            viewModelScope.launch {
+                service.playlistManager.selectedCrate.collect { crate ->
+                    _uiState.update { it.copy(selectedCrate = crate) }
+                }
+            }
+            viewModelScope.launch {
                 service.playlistManager.currentIndex.collect { idx ->
                     _uiState.update { it.copy(currentIndex = idx) }
                 }
@@ -97,6 +107,16 @@ class BroadcasterViewModel(application: Application) : AndroidViewModel(applicat
             viewModelScope.launch {
                 service.playlistManager.isShuffle.collect { shuf ->
                     _uiState.update { it.copy(isShuffle = shuf) }
+                }
+            }
+            viewModelScope.launch {
+                service.playlistManager.isScanning.collect { scanning ->
+                    _uiState.update { it.copy(isScanningFolder = scanning) }
+                }
+            }
+            viewModelScope.launch {
+                service.playlistManager.scanningStatus.collect { statusStr ->
+                    _uiState.update { it.copy(scanningStatus = statusStr) }
                 }
             }
         }
@@ -181,6 +201,18 @@ class BroadcasterViewModel(application: Application) : AndroidViewModel(applicat
         } else {
             pendingFolder = treeUri
         }
+    }
+
+    fun selectCrate(crateName: String?) {
+        broadcastService?.playlistManager?.selectCrate(crateName)
+    }
+
+    fun playCrate(crateName: String) {
+        broadcastService?.playlistManager?.playCrate(crateName)
+    }
+
+    fun shuffleCrate(crateName: String) {
+        broadcastService?.playlistManager?.shuffleCrate(crateName)
     }
 
     fun removeTrack(trackId: String) {

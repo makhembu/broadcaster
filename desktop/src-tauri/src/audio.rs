@@ -314,6 +314,7 @@ pub fn parse_track(path_str: &str) -> TrackItem {
 
     let mut artist = "AirCast Live".to_string();
     let mut title = default_filename.to_string();
+    let mut genre = String::new();
     let mut duration_secs = if file_size > 0 { (file_size * 8) / (320 * 1000) } else { 0 };
 
     if let Ok(tag) = id3::Tag::read_from_path(path) {
@@ -325,6 +326,11 @@ pub fn parse_track(path_str: &str) -> TrackItem {
         if let Some(t) = tag.title() {
             if !t.trim().is_empty() {
                 title = t.trim().to_string();
+            }
+        }
+        if let Some(g) = tag.genre() {
+            if !g.trim().is_empty() {
+                genre = g.trim().to_string();
             }
         }
         if let Some(d) = tag.duration() {
@@ -340,6 +346,19 @@ pub fn parse_track(path_str: &str) -> TrackItem {
         }
     }
 
+    let parent_name = path.parent()
+        .and_then(|p| p.file_name())
+        .and_then(|s| s.to_str())
+        .unwrap_or("General");
+
+    let crate_name = if !parent_name.is_empty() && parent_name != "Downloads" && parent_name != "Music" && parent_name != "Desktop" {
+        parent_name.to_string()
+    } else if !genre.is_empty() {
+        genre.clone()
+    } else {
+        "General".to_string()
+    };
+
     TrackItem {
         id: format!("{:x}", md5_hash(path_str)),
         file_path: path_str.to_string(),
@@ -347,6 +366,53 @@ pub fn parse_track(path_str: &str) -> TrackItem {
         artist,
         duration_secs,
         file_size,
+        crate_name,
+        genre,
+    }
+}
+
+pub fn scan_folder_recursive(dir_path: &str) -> Vec<TrackItem> {
+    let mut tracks = Vec::new();
+    let root = Path::new(dir_path);
+    if !root.is_dir() {
+        return tracks;
+    }
+    scan_dir_inner(root, "", &mut tracks);
+    tracks
+}
+
+fn scan_dir_inner(dir: &Path, crate_override: &str, out: &mut Vec<TrackItem>) {
+    let entries = match std::fs::read_dir(dir) {
+        Ok(e) => e,
+        Err(_) => return,
+    };
+
+    let dir_name = dir.file_name().and_then(|s| s.to_str()).unwrap_or("");
+    let current_crate = if !crate_override.is_empty() {
+        crate_override
+    } else if !dir_name.is_empty() {
+        dir_name
+    } else {
+        "General"
+    };
+
+    for entry in entries.flatten() {
+        let path = entry.path();
+        if path.is_dir() {
+            let sub_name = path.file_name().and_then(|s| s.to_str()).unwrap_or("");
+            scan_dir_inner(&path, sub_name, out);
+        } else if path.is_file() {
+            let ext = path.extension().and_then(|s| s.to_str()).map(|s| s.to_lowercase()).unwrap_or_default();
+            if matches!(ext.as_str(), "mp3" | "wav" | "aac" | "flac" | "m4a" | "ogg") {
+                if let Some(path_str) = path.to_str() {
+                    let mut track = parse_track(path_str);
+                    if track.crate_name == "General" || track.crate_name.is_empty() {
+                        track.crate_name = current_crate.to_string();
+                    }
+                    out.push(track);
+                }
+            }
+        }
     }
 }
 

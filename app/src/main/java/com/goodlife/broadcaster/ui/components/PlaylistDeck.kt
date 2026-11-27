@@ -1,20 +1,24 @@
 package com.goodlife.broadcaster.ui.components
 
+import androidx.compose.animation.core.*
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.Clear
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Folder
-import androidx.compose.material.icons.filled.GraphicEq
+import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material.icons.filled.Shuffle
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -23,14 +27,56 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.goodlife.broadcaster.model.CrateInfo
 import com.goodlife.broadcaster.model.Track
 import com.goodlife.broadcaster.ui.theme.*
 
 @Composable
+fun AnimatedEqualizer(tint: Color, modifier: Modifier = Modifier) {
+    val infiniteTransition = rememberInfiniteTransition(label = "EQ")
+    val bar1Height by infiniteTransition.animateFloat(
+        initialValue = 0.25f, targetValue = 1.0f,
+        animationSpec = infiniteRepeatable(tween(380, easing = FastOutSlowInEasing), RepeatMode.Reverse),
+        label = "b1"
+    )
+    val bar2Height by infiniteTransition.animateFloat(
+        initialValue = 0.9f, targetValue = 0.2f,
+        animationSpec = infiniteRepeatable(tween(520, easing = LinearEasing), RepeatMode.Reverse),
+        label = "b2"
+    )
+    val bar3Height by infiniteTransition.animateFloat(
+        initialValue = 0.4f, targetValue = 0.85f,
+        animationSpec = infiniteRepeatable(tween(330, easing = FastOutLinearInEasing), RepeatMode.Reverse),
+        label = "b3"
+    )
+
+    Row(
+        modifier = modifier
+            .height(18.dp)
+            .width(16.dp),
+        horizontalArrangement = Arrangement.spacedBy(2.dp),
+        verticalAlignment = Alignment.Bottom
+    ) {
+        Box(modifier = Modifier.width(3.dp).fillMaxHeight(bar1Height).clip(RoundedCornerShape(1.dp)).background(tint))
+        Box(modifier = Modifier.width(3.dp).fillMaxHeight(bar2Height).clip(RoundedCornerShape(1.dp)).background(tint))
+        Box(modifier = Modifier.width(3.dp).fillMaxHeight(bar3Height).clip(RoundedCornerShape(1.dp)).background(tint))
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
 fun PlaylistDeck(
     playlist: List<Track>,
+    displayedTracks: List<Track>,
+    crates: List<CrateInfo>,
+    selectedCrate: String?,
     currentIndex: Int,
+    isScanningFolder: Boolean,
+    scanningStatus: String,
     onSelectTrack: (Int) -> Unit,
+    onSelectCrate: (String?) -> Unit,
+    onPlayCrate: (String) -> Unit,
+    onShuffleCrate: (String) -> Unit,
     onRemoveTrack: (String) -> Unit,
     onPickFiles: () -> Unit,
     onPickFolder: () -> Unit,
@@ -52,14 +98,35 @@ fun PlaylistDeck(
             verticalAlignment = Alignment.CenterVertically
         ) {
             Column {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(
+                        text = "CRATES & PLAYLIST",
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.Bold,
+                        color = TextPrimary
+                    )
+                    if (crates.isNotEmpty()) {
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Box(
+                            modifier = Modifier
+                                .background(Color(0xFF222631), RoundedCornerShape(4.dp))
+                                .padding(horizontal = 6.dp, vertical = 2.dp)
+                        ) {
+                            Text(
+                                text = "${crates.size} Crates",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = AccentGold,
+                                fontWeight = FontWeight.SemiBold
+                            )
+                        }
+                    }
+                }
                 Text(
-                    text = "PLAYLIST QUEUE",
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.Bold,
-                    color = TextPrimary
-                )
-                Text(
-                    text = "${playlist.size} tracks queued",
+                    text = if (selectedCrate != null) {
+                        "Showing crate '${selectedCrate}' (${displayedTracks.size} of ${playlist.size} total)"
+                    } else {
+                        "${playlist.size} tracks across all crates"
+                    },
                     style = MaterialTheme.typography.bodyMedium,
                     color = TextSecondary
                 )
@@ -70,7 +137,7 @@ fun PlaylistDeck(
                     onClick = onClearQueue,
                     colors = ButtonDefaults.textButtonColors(contentColor = TextMuted)
                 ) {
-                    Text("Clear", style = MaterialTheme.typography.bodyMedium)
+                    Text("Clear All", style = MaterialTheme.typography.bodyMedium)
                 }
             }
         }
@@ -111,7 +178,136 @@ fun PlaylistDeck(
             ) {
                 Icon(Icons.Default.Folder, contentDescription = null, modifier = Modifier.size(16.dp))
                 Spacer(modifier = Modifier.width(6.dp))
-                Text("+ Add Folder", style = MaterialTheme.typography.labelSmall)
+                Text("+ Add Folder (Crates)", style = MaterialTheme.typography.labelSmall)
+            }
+        }
+
+        // Scanning / Loading Banner
+        if (isScanningFolder) {
+            Spacer(modifier = Modifier.height(12.dp))
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(8.dp))
+                    .background(Color(0xFF222631))
+                    .border(1.dp, AccentGold.copy(alpha = 0.4f), RoundedCornerShape(8.dp))
+                    .padding(horizontal = 12.dp, vertical = 10.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                CircularProgressIndicator(
+                    modifier = Modifier.size(18.dp),
+                    color = AccentGold,
+                    strokeWidth = 2.dp
+                )
+                Spacer(modifier = Modifier.width(10.dp))
+                Text(
+                    text = scanningStatus.ifBlank { "Scanning folders for music & crates..." },
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = AccentGold,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
+        }
+
+        // Crates Serato-style horizontal bar
+        if (crates.isNotEmpty()) {
+            Spacer(modifier = Modifier.height(14.dp))
+            LazyRow(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                item {
+                    FilterChip(
+                        selected = selectedCrate == null,
+                        onClick = { onSelectCrate(null) },
+                        label = {
+                            Text(
+                                "📦 All (${playlist.size})",
+                                style = MaterialTheme.typography.labelSmall,
+                                fontWeight = if (selectedCrate == null) FontWeight.Bold else FontWeight.Normal
+                            )
+                        },
+                        colors = FilterChipDefaults.filterChipColors(
+                            selectedContainerColor = AccentGold,
+                            selectedLabelColor = BgDark,
+                            containerColor = Color(0xFF1E222D),
+                            labelColor = TextPrimary
+                        ),
+                        border = FilterChipDefaults.filterChipBorder(
+                            enabled = true,
+                            selected = selectedCrate == null,
+                            borderColor = SurfaceCardBorder,
+                            selectedBorderColor = AccentGold
+                        )
+                    )
+                }
+
+                items(crates, key = { it.name }) { crate ->
+                    val isSelected = selectedCrate.equals(crate.name, ignoreCase = true)
+                    FilterChip(
+                        selected = isSelected,
+                        onClick = { onSelectCrate(crate.name) },
+                        label = {
+                            Text(
+                                "📁 ${crate.name} (${crate.trackCount})",
+                                style = MaterialTheme.typography.labelSmall,
+                                fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal
+                            )
+                        },
+                        colors = FilterChipDefaults.filterChipColors(
+                            selectedContainerColor = AccentGold,
+                            selectedLabelColor = BgDark,
+                            containerColor = Color(0xFF1E222D),
+                            labelColor = TextPrimary
+                        ),
+                        border = FilterChipDefaults.filterChipBorder(
+                            enabled = true,
+                            selected = isSelected,
+                            borderColor = SurfaceCardBorder,
+                            selectedBorderColor = AccentGold
+                        )
+                    )
+                }
+            }
+
+            // Quick Crate Action Bar if a Crate is active
+            if (!selectedCrate.isNullOrBlank()) {
+                Spacer(modifier = Modifier.height(8.dp))
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    FilledTonalButton(
+                        onClick = { onPlayCrate(selectedCrate) },
+                        modifier = Modifier.weight(1f).height(36.dp),
+                        shape = RoundedCornerShape(6.dp),
+                        colors = ButtonDefaults.filledTonalButtonColors(
+                            containerColor = Color(0xFF2A2E3D),
+                            contentColor = AccentGold
+                        ),
+                        contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp)
+                    ) {
+                        Icon(Icons.Default.PlayArrow, contentDescription = null, modifier = Modifier.size(16.dp))
+                        Spacer(modifier = Modifier.width(4.dp))
+                        Text("Play '${selectedCrate}'", style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold)
+                    }
+
+                    FilledTonalButton(
+                        onClick = { onShuffleCrate(selectedCrate) },
+                        modifier = Modifier.weight(1f).height(36.dp),
+                        shape = RoundedCornerShape(6.dp),
+                        colors = ButtonDefaults.filledTonalButtonColors(
+                            containerColor = Color(0xFF2A2E3D),
+                            contentColor = TextPrimary
+                        ),
+                        contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp)
+                    ) {
+                        Icon(Icons.Default.Shuffle, contentDescription = null, modifier = Modifier.size(16.dp))
+                        Spacer(modifier = Modifier.width(4.dp))
+                        Text("Shuffle '${selectedCrate}'", style = MaterialTheme.typography.labelSmall)
+                    }
+                }
             }
         }
 
@@ -126,10 +322,23 @@ fun PlaylistDeck(
                 contentAlignment = Alignment.Center
             ) {
                 Text(
-                    text = "No songs added yet.\nTap '+ Add Audio Files' or '+ Add Folder' to load your tracks.",
+                    text = "No songs added yet.\nTap '+ Add Folder (Crates)' or '+ Add Audio Files' to load tracks.",
                     style = MaterialTheme.typography.bodyMedium,
                     color = TextMuted,
                     textAlign = androidx.compose.ui.text.style.TextAlign.Center
+                )
+            }
+        } else if (displayedTracks.isEmpty()) {
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(vertical = 24.dp),
+                contentAlignment = Alignment.Center
+            ) {
+                Text(
+                    text = "No tracks in this crate.",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = TextMuted
                 )
             }
         } else {
@@ -139,27 +348,25 @@ fun PlaylistDeck(
                     .heightIn(max = 340.dp),
                 verticalArrangement = Arrangement.spacedBy(6.dp)
             ) {
-                itemsIndexed(playlist, key = { _, track -> track.id }) { index, track ->
-                    val isPlaying = index == currentIndex
+                itemsIndexed(displayedTracks, key = { _, track -> track.id }) { _, track ->
+                    // Find actual index in global playlist
+                    val globalIndex = playlist.indexOfFirst { it.id == track.id }
+                    val isPlaying = globalIndex == currentIndex
+
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
                             .clip(RoundedCornerShape(8.dp))
                             .background(if (isPlaying) Color(0xFF222631) else Color.Transparent)
-                            .clickable { onSelectTrack(index) }
+                            .clickable { onSelectTrack(globalIndex) }
                             .padding(horizontal = 10.dp, vertical = 8.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         if (isPlaying) {
-                            Icon(
-                                imageVector = Icons.Default.GraphicEq,
-                                contentDescription = "Playing",
-                                tint = AccentGold,
-                                modifier = Modifier.size(18.dp)
-                            )
+                            AnimatedEqualizer(tint = AccentGold)
                         } else {
                             Text(
-                                text = "${index + 1}",
+                                text = "${globalIndex + 1}",
                                 style = MaterialTheme.typography.labelSmall,
                                 color = TextMuted,
                                 modifier = Modifier.width(18.dp)
@@ -169,14 +376,32 @@ fun PlaylistDeck(
                         Spacer(modifier = Modifier.width(10.dp))
 
                         Column(modifier = Modifier.weight(1f)) {
-                            Text(
-                                text = track.title,
-                                style = MaterialTheme.typography.bodyLarge,
-                                color = if (isPlaying) AccentGold else TextPrimary,
-                                fontWeight = if (isPlaying) FontWeight.Bold else FontWeight.Normal,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
-                            )
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Text(
+                                    text = track.title,
+                                    style = MaterialTheme.typography.bodyLarge,
+                                    color = if (isPlaying) AccentGold else TextPrimary,
+                                    fontWeight = if (isPlaying) FontWeight.Bold else FontWeight.Normal,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                    modifier = Modifier.weight(1f, fill = false)
+                                )
+                                if (track.crateName.isNotBlank() && track.crateName != "General") {
+                                    Spacer(modifier = Modifier.width(6.dp))
+                                    Box(
+                                        modifier = Modifier
+                                            .background(Color(0xFF2B303C), RoundedCornerShape(3.dp))
+                                            .padding(horizontal = 4.dp, vertical = 1.dp)
+                                    ) {
+                                        Text(
+                                            text = track.crateName,
+                                            style = MaterialTheme.typography.labelSmall.copy(fontSize = 9.sp),
+                                            color = AccentGold,
+                                            maxLines = 1
+                                        )
+                                    }
+                                }
+                            }
                             Text(
                                 text = track.artist,
                                 style = MaterialTheme.typography.bodyMedium,

@@ -1,6 +1,7 @@
 package com.goodlife.broadcaster.ui
 
 import com.goodlife.broadcaster.model.ConnectionStatus
+import com.goodlife.broadcaster.model.CrateInfo
 import com.goodlife.broadcaster.model.LoopMode
 import com.goodlife.broadcaster.model.StationProfile
 import com.goodlife.broadcaster.model.Track
@@ -10,6 +11,8 @@ data class BroadcasterUiState(
     val activeProfile: StationProfile = StationProfile.GOODLIFE_DEFAULT,
     val savedProfiles: List<StationProfile> = emptyList(),
     val playlist: List<Track> = emptyList(),
+    val crates: List<CrateInfo> = emptyList(),
+    val selectedCrate: String? = null,
     val currentTrack: Track? = null,
     val currentIndex: Int = -1,
     val loopMode: LoopMode = LoopMode.OFF,
@@ -18,8 +21,17 @@ data class BroadcasterUiState(
     val bytesSent: Long = 0L,
     val statusMessage: String? = null,
     val isEditingProfile: Boolean = false,
-    val editingProfileTarget: StationProfile? = null
+    val editingProfileTarget: StationProfile? = null,
+    val isScanningFolder: Boolean = false,
+    val scanningStatus: String = ""
 ) {
+    val displayedTracks: List<Track>
+        get() = if (selectedCrate.isNullOrBlank()) {
+            playlist
+        } else {
+            playlist.filter { it.crateName.equals(selectedCrate, ignoreCase = true) }
+        }
+
     val formattedUptime: String
         get() {
             val hours = uptimeSeconds / 3600

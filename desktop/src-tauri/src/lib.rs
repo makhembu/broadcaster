@@ -30,7 +30,21 @@ fn launch_external_app(exe_path: String) -> Result<(), String> {
 
 #[tauri::command]
 fn parse_audio_files(paths: Vec<String>) -> Vec<TrackItem> {
-    paths.into_iter().map(|p| parse_track(&p)).collect()
+    let mut tracks = Vec::new();
+    for p in paths {
+        let path = std::path::Path::new(&p);
+        if path.is_dir() {
+            tracks.extend(crate::audio::scan_folder_recursive(&p));
+        } else if path.is_file() {
+            tracks.push(parse_track(&p));
+        }
+    }
+    tracks
+}
+
+#[tauri::command]
+fn scan_folder_tree(folder_path: String) -> Vec<TrackItem> {
+    crate::audio::scan_folder_recursive(&folder_path)
 }
 
 #[tauri::command]
@@ -90,6 +104,7 @@ pub fn run() {
             get_detected_apps,
             launch_external_app,
             parse_audio_files,
+            scan_folder_tree,
             test_connection,
             start_broadcast,
             stop_broadcast,

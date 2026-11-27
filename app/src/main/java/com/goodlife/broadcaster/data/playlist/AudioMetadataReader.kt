@@ -9,7 +9,7 @@ import java.util.UUID
 
 class AudioMetadataReader(private val context: Context) {
 
-    fun readTrack(uri: Uri): Track {
+    fun readTrack(uri: Uri, crateName: String = "General"): Track {
         var fileName = "Audio Track"
         var fileSize = 0L
 
@@ -28,6 +28,7 @@ class AudioMetadataReader(private val context: Context) {
         var title = fileName.substringBeforeLast(".")
         var artist = "Unknown Artist"
         var album = ""
+        var genre = ""
         var durationMs = 0L
         var bitrate = 320
         var mimeType = context.contentResolver.getType(uri) ?: "audio/mpeg"
@@ -39,6 +40,7 @@ class AudioMetadataReader(private val context: Context) {
             val extractedTitle = retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_TITLE)
             val extractedArtist = retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_ARTIST)
             val extractedAlbum = retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_ALBUM)
+            val extractedGenre = retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_GENRE)
             val extractedDuration = retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION)
             val extractedBitrate = retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_BITRATE)
             val extractedMime = retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_MIMETYPE)
@@ -46,6 +48,7 @@ class AudioMetadataReader(private val context: Context) {
             if (!extractedTitle.isNullOrBlank()) title = extractedTitle.trim()
             if (!extractedArtist.isNullOrBlank()) artist = extractedArtist.trim()
             if (!extractedAlbum.isNullOrBlank()) album = extractedAlbum.trim()
+            if (!extractedGenre.isNullOrBlank()) genre = extractedGenre.trim()
             if (!extractedDuration.isNullOrBlank()) durationMs = extractedDuration.toLongOrNull() ?: 0L
             if (!extractedBitrate.isNullOrBlank()) {
                 val rawBitrate = extractedBitrate.toIntOrNull() ?: 320000
@@ -60,6 +63,15 @@ class AudioMetadataReader(private val context: Context) {
             } catch (_: Exception) {}
         }
 
+        // Determine final crate: use subfolder crate name, or if "General", check if genre is known
+        val finalCrate = if (crateName.isNotBlank() && crateName != "General") {
+            crateName
+        } else if (genre.isNotBlank()) {
+            genre
+        } else {
+            "General"
+        }
+
         return Track(
             id = UUID.randomUUID().toString(),
             uriString = uri.toString(),
@@ -69,7 +81,9 @@ class AudioMetadataReader(private val context: Context) {
             durationMs = durationMs,
             sizeBytes = fileSize,
             bitrateKbps = bitrate,
-            mimeType = mimeType
+            mimeType = mimeType,
+            crateName = finalCrate,
+            genre = genre
         )
     }
 }

@@ -121,12 +121,17 @@
         <!-- Playlist Mode View -->
         <div class="view-content" id="viewPlaylist">
           <div class="panel-header">
-            <h2>PLAYLIST DECK</h2>
+            <h2>PLAYLIST & CRATES DECK</h2>
             <div class="playlist-actions">
+              <button class="btn-secondary" id="btnAddFolder">📁 Add Folder (Crates)</button>
               <button class="btn-secondary" id="btnAddFiles">➕ Add Songs</button>
               <button class="btn-text" id="btnClearPlaylist">Clear</button>
             </div>
           </div>
+
+          <!-- Hidden File & Folder Inputs -->
+          <input type="file" id="filePicker" multiple accept="audio/*,.mp3,.wav,.aac,.flac,.m4a,.ogg" style="display: none;">
+          <input type="file" id="folderPicker" webkitdirectory directory multiple style="display: none;">
 
           <!-- Now Playing Banner -->
           <div class="now-playing-deck">
@@ -135,9 +140,12 @@
               <div class="vinyl-label">AIR</div>
             </div>
             <div class="track-meta-box">
-              <div class="now-playing-label">NOW BROADCASTING</div>
+              <div class="now-playing-header">
+                <span class="now-playing-label">NOW BROADCASTING</span>
+                <span class="active-crate-tag" id="nowCrateBadge" style="display: none;">📁 General</span>
+              </div>
               <div class="track-title" id="nowTitle">No Track Selected</div>
-              <div class="track-artist" id="nowArtist">Add audio files to start streaming</div>
+              <div class="track-artist" id="nowArtist">Add audio files or folders to start streaming</div>
               <div class="track-progress-bar">
                 <div class="progress-fill" id="progressFill" style="width: 0%;"></div>
               </div>
@@ -154,10 +162,31 @@
             <button class="pill-toggle" id="btnShuffleToggle">🔀 Shuffle</button>
           </div>
 
+          <!-- Crates Serato / VirtualDJ Bar -->
+          <div class="crates-bar" id="cratesBar">
+            <div class="crates-header">
+              <div class="crates-title-group">
+                <span class="crates-icon">📦</span>
+                <span class="crates-heading">DJ CRATES & GENRES</span>
+                <span class="crates-count-badge" id="cratesCountBadge">0 Crates</span>
+              </div>
+              <div class="crate-quick-actions" id="crateQuickActions" style="display: none;">
+                <button class="btn-crate-action" id="btnPlayCrate">▶ Play Crate</button>
+                <button class="btn-crate-action" id="btnShuffleCrate">🔀 Shuffle Crate</button>
+              </div>
+            </div>
+            <div class="crate-chips-list" id="crateChipsList">
+              <div class="crate-chip active" data-crate="">
+                <span>📦 All Tracks</span>
+                <span class="chip-badge" id="chipCountAll">0</span>
+              </div>
+            </div>
+          </div>
+
           <!-- Dropzone & Track List -->
           <div class="playlist-dropzone" id="dropZone">
             <div class="drop-icon">📂</div>
-            <div class="drop-text">Drag & drop your MP3 / WAV files here, or tap <strong>Add Songs</strong></div>
+            <div class="drop-text">Drag & drop your music folders or audio files here, or tap <strong>Add Folder</strong></div>
           </div>
 
           <div class="playlist-scroll" id="playlistScroll">
@@ -167,6 +196,7 @@
                   <th width="40">#</th>
                   <th>Title</th>
                   <th>Artist</th>
+                  <th width="120">Crate</th>
                   <th width="70">Time</th>
                   <th width="40"></th>
                 </tr>
@@ -274,6 +304,23 @@
     </footer>
   </div>
 
+  <!-- Loading & Scanning Modal Overlay -->
+  <div class="loading-modal-backdrop" id="loadingModal" style="display: none;">
+    <div class="loading-modal-box">
+      <div class="vinyl-spinner-wrap">
+        <div class="vinyl-record-spinner">
+          <div class="vinyl-center-circle"></div>
+          <div class="vinyl-light-reflection"></div>
+        </div>
+      </div>
+      <h3 class="loading-modal-title" id="loadingModalTitle">Scanning Music Crates...</h3>
+      <p class="loading-modal-text" id="loadingModalText">Extracting metadata and categorizing subfolders</p>
+      <div class="loading-meter-bar">
+        <div class="loading-meter-fill" id="loadingMeterFill"></div>
+      </div>
+    </div>
+  </div>
+
   <!-- Settings Modal -->
   <div class="modal-overlay" id="settingsModal" style="display: none;">
     <div class="modal-card">
@@ -340,9 +387,6 @@
       </div>
     </div>
   </div>
-
-  <!-- Hidden native file input for picking tracks -->
-  <input type="file" id="filePicker" multiple accept="audio/mp3,audio/wav,audio/aac,audio/flac,audio/ogg,audio/mpeg" style="display: none;">
 
   <script src="app.js"></script>
 </body>

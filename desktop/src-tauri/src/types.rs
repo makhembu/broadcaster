@@ -39,6 +39,15 @@ pub struct TrackItem {
     pub artist: String,
     pub duration_secs: u64,
     pub file_size: u64,
+    pub crate_name: String,
+    pub genre: String,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct CrateInfo {
+    pub name: String,
+    pub track_count: usize,
+    pub total_duration_secs: u64,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
