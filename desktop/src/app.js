@@ -988,6 +988,37 @@
       testConnection(cfg);
     };
 
+    const btnPresetGoodLife = document.getElementById('btnPresetGoodLife');
+    const btnPresetStudio = document.getElementById('btnPresetStudio');
+    const btnPresetCustom = document.getElementById('btnPresetCustom');
+
+    if (btnPresetGoodLife) {
+      btnPresetGoodLife.onclick = () => {
+        document.querySelectorAll('.preset-btn').forEach(b => b.classList.remove('active'));
+        btnPresetGoodLife.classList.add('active');
+        document.getElementById('cfgHost').value = 'stream.darajadigital.com';
+        document.getElementById('cfgPort').value = '8005';
+        document.getElementById('cfgMount').value = '/live';
+      };
+    }
+
+    if (btnPresetStudio) {
+      btnPresetStudio.onclick = () => {
+        document.querySelectorAll('.preset-btn').forEach(b => b.classList.remove('active'));
+        btnPresetStudio.classList.add('active');
+        document.getElementById('cfgHost').value = '192.168.100.29';
+        document.getElementById('cfgPort').value = '8005';
+        document.getElementById('cfgMount').value = '/live';
+      };
+    }
+
+    if (btnPresetCustom) {
+      btnPresetCustom.onclick = () => {
+        document.querySelectorAll('.preset-btn').forEach(b => b.classList.remove('active'));
+        btnPresetCustom.classList.add('active');
+      };
+    }
+
     btnPreviewVlc.onclick = () => {
       const streamUrl = `http://${state.stationConfig.host}:${state.stationConfig.port}${state.stationConfig.mount}`;
       navigator.clipboard.writeText(streamUrl).then(() => {
@@ -997,14 +1028,25 @@
   }
 
   async function testConnection(cfg) {
-    btnTestConn.textContent = 'Testing...';
+    btnTestConn.textContent = '⚡ Testing...';
+    btnTestConn.disabled = true;
+    if (btnModalTest) {
+      btnModalTest.textContent = '⏳ Testing Connection...';
+      btnModalTest.disabled = true;
+    }
+
     try {
       const res = await invoke('test_connection', { config: cfg });
       alert(`Connection Verified ✅\n\n${res}\n\nYour stream credentials are authorized and ready to broadcast!`);
     } catch (e) {
-      alert(`Connection Failed ❌\n\n${e}`);
+      alert(`Connection Failed ❌\n\n${e}\n\n💡 Tip: If broadcasting from your local studio Wi-Fi, tap "Studio LAN (192.168.100.29)" preset above and test again.`);
     } finally {
       btnTestConn.textContent = '⚡ Test';
+      btnTestConn.disabled = false;
+      if (btnModalTest) {
+        btnModalTest.textContent = '⚡ Test Connection';
+        btnModalTest.disabled = false;
+      }
     }
   }
 

@@ -81,9 +81,13 @@ fn open_folder_dialog() -> Vec<TrackItem> {
 }
 
 #[tauri::command]
-fn test_connection(config: StationConfig) -> Result<String, String> {
-    let _stream = connect_icecast(&config)?;
-    Ok(format!("Successfully connected to {} on mount point {}!", config.host, config.mount))
+async fn test_connection(config: StationConfig) -> Result<String, String> {
+    tokio::task::spawn_blocking(move || {
+        let _stream = connect_icecast(&config)?;
+        Ok(format!("Successfully connected to {} on mount point {}!", config.host, config.mount))
+    })
+    .await
+    .map_err(|e| format!("Task error: {}", e))?
 }
 
 #[tauri::command]

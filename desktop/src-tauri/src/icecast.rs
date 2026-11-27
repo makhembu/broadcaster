@@ -17,12 +17,12 @@ pub fn connect_icecast(config: &StationConfig) -> Result<TcpStream, String> {
 
     let mut stream = TcpStream::connect_timeout(
         target_addr,
-        Duration::from_secs(8),
+        Duration::from_secs(4),
     ).map_err(|e| format!("Failed to connect to Icecast server at {}: {}", host_port, e))?;
 
-    // Set short timeout for handshake
-    stream.set_read_timeout(Some(Duration::from_secs(10))).map_err(|e| e.to_string())?;
-    stream.set_write_timeout(Some(Duration::from_secs(10))).map_err(|e| e.to_string())?;
+    // Set short timeout for handshake (4s max so UI remains responsive)
+    stream.set_read_timeout(Some(Duration::from_secs(4))).map_err(|e| e.to_string())?;
+    stream.set_write_timeout(Some(Duration::from_secs(4))).map_err(|e| e.to_string())?;
 
     let auth_str = format!("{}:{}", config.username, config.password);
     let auth_base64 = BASE64_STANDARD.encode(auth_str.as_bytes());
